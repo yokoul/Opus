@@ -73,7 +73,8 @@ local function ADonner (o)
 	return a and corpsOuvert and o.slot and not a.donne and (a.etat == "attribue" or a.etat == "de" or a.etat == "banque")
 end
 local function Destinataire (a)
-	if a.etat == "banque" or not a.attributaire or a.attributaire == "" then return Raid.MonNom() end
+	if a.etat == "banque" then return Raid.Banquier() end
+	if not a.attributaire or a.attributaire == "" then return Raid.MonNom() end
 	return a.attributaire
 end
 
@@ -181,7 +182,7 @@ local function Ligne (n)
 		else
 			local qui = Raid.Desenchanteur()
 			GameTooltip:AddLine(qui and ("Donné à " .. qui .. ", sans annonce ni Suicide King. Noté au rapport.")
-				or "Aucun désenchanteur présent : l'objet ira à la banque (à toi). Choisis-en un en bas de la fenêtre.", nil, nil, nil, true)
+				or ("Aucun désenchanteur présent : l'objet ira à la banque (" .. Raid.Banquier() .. "). Choisis-en un en bas de la fenêtre."), nil, nil, nil, true)
 		end
 		GameTooltip:Show()
 	end
@@ -378,7 +379,8 @@ end
 local function DestinationDe (r)
 	local presents = Raid.Presents()
 	if r.dest == "de" then return Raid.Desenchanteur() or Raid.MonNom() end
-	if r.dest == "banque" or r.dest == "moi" then return Raid.MonNom() end
+	if r.dest == "banque" then return Raid.Banquier() end
+	if r.dest == "moi" then return Raid.MonNom() end
 	if not presents or presents[r.dest] then return r.dest end
 end
 local function DonnerSlot (slot, dest)
@@ -589,7 +591,7 @@ Raid.Commande("regle", "regle [objet ou nom] [joueur|de|banque]", "les règles f
 		Msg("règles du butin :")
 		for k, r in ipairs(liste) do
 			DEFAULT_CHAT_FRAME:AddMessage(string.format("  %d. %s » %s", k, r.id and (Raid.LienDe(r.id)) or ("« " .. r.motif .. " »"),
-				r.dest == "de" and "désenchanteur" or r.dest == "banque" and "banque (toi)" or r.dest))
+				r.dest == "de" and "désenchanteur" or r.dest == "banque" and ("banque (" .. Raid.Banquier() .. ")") or r.dest))
 		end
 		return
 	end

@@ -1198,7 +1198,7 @@ local function DecrireObjet (o, presents)
 		local qui = Raid.Desenchanteur and Raid.Desenchanteur()
 		boutons[#boutons + 1] = { texte = qui and "DÉSENCHANTER" or "POUR LA BANQUE", clic = function () Raid.DesenchanterLigne(o) end }
 		if not qui then
-			d.explication[#d.explication + 1] = "Aucun désenchanteur : « Pour la banque » te le laisse, pour la banque de guilde. Choisis un désenchanteur en pied du volet."
+			d.explication[#d.explication + 1] = "Aucun désenchanteur : « Pour la banque » le remet au banquier de la soirée (toi, sauf choix dans le pupitre). Choisis un désenchanteur en pied du volet."
 		end
 	end
 	-- les détails demandent les listes (candidats, scores)

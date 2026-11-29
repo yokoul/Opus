@@ -10,7 +10,7 @@ local Raid = Opus.Raid
 local Pupitre = {}
 Opus.Pupitre = Pupitre
 
-local LARGEUR, HAUT, HAUT_REPLIE = 252, 146, 30
+local LARGEUR, HAUT, HAUT_REPLIE, HAUT_ROLES = 252, 146, 30, 92
 local f
 local propose = false        -- la soirée a déjà été proposée pour ce groupe
 local etaitOuverte = nil     -- la soirée au dernier passage (pour voir qu'elle vient de se fermer)
@@ -82,6 +82,17 @@ local function Etat ()
 	return "fermee", "Fermée", part and string.format("pas un raid de guilde : %d sur %d (il en faut %d %%)", guilde, taille, Raid.Seuil() * 100) or nil
 end
 
+-- le choix suivant parmi « auto » (nil) et les présents, dans l'ordre alphabétique
+local function Suivant (actuel)
+	local noms = { "" }
+	for nom in pairs(Raid.Presents() or {}) do noms[#noms + 1] = nom end
+	table.sort(noms)
+	local k = 1
+	for i, n in ipairs(noms) do if n == (actuel or "") then k = i end end
+	local s = noms[k % #noms + 1]
+	return s ~= "" and s or nil
+end
+
 local TEMOINS = { ouverte = { 0.62, 0.84, 0.50 }, suspendue = { 0.91, 0.38, 0.23 }, proposee = { 0.85, 0.64, 0.30 }, fermee = { 0.35, 0.33, 0.28 } }
 
 ------------------------------------------------------------------------
@@ -131,6 +142,16 @@ local function Construire ()
 	end
 	f.fermer = Petit("×", -10, function () Pupitre.Fermer() end, "Fermer le pupitre (menu de la minimap pour le rouvrir)")
 	f.replier = Petit("–", -28, function () Db().replie = not Db().replie Pupitre.Rafraichir() end, "Replier ou déplier")
+	-- les rôles de la soirée (désenchanteur, banquier, règles fixes) se déplient sous le pupitre
+	f.roue = CreateFrame("Button", nil, f)
+	f.roue:SetSize(16, 16) f.roue:SetPoint("TOPRIGHT", -48, -10)
+	f.roue.t = f.roue:CreateTexture(nil, "ARTWORK") f.roue.t:SetAllPoints()
+	f.roue.t:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+	f.roue:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
+	f.roue:SetScript("OnEnter", function (self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText("Rôles de la soirée", 1, 1, 1)
+		GameTooltip:AddLine("Le désenchanteur, le banquier, les règles fixes ; et les réglages du butin.", nil, nil, nil, true) GameTooltip:Show() end)
+	f.roue:SetScript("OnLeave", GameTooltip_Hide)
+	f.roue:SetScript("OnClick", function () Db().roles = not Db().roles Pupitre.Rafraichir() end)
 
 	local function Ligne (y, police, couleur)
 		local t = ch.Texte(f, police or "Petit", couleur or ch.C.pale)
@@ -142,9 +163,45 @@ local function Construire ()
 	f.instantane = Ligne(-70)
 	f.tour = Ligne(-88)
 
+	-- les rôles : chaque ligne se change d'un clic (au suivant parmi les présents), comme le désenchanteur du volet
+	local function Choix (y, rafraichir, clic, bulle)
+		local b = CreateFrame("Button", nil, f)
+		b:SetHeight(18) b:SetPoint("TOPLEFT", 16, y) b:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+		b.t = ch.Texte(b, "Petit", ch.C.pale) b.t:SetPoint("LEFT") b.t:SetPoint("RIGHT")
+		b:SetScript("OnClick", function () clic() Pupitre.Rafraichir() end)
+		b:SetScript("OnEnter", function (self) self.t:SetTextColor(ch.C.orVif[1], ch.C.orVif[2], ch.C.orVif[3])
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(bulle, 1, 1, 1, 1, true) GameTooltip:Show() end)
+		b:SetScript("OnLeave", function (self) self.t:SetTextColor(ch.C.pale[1], ch.C.pale[2], ch.C.pale[3]) GameTooltip:Hide() end)
+		b.maj = rafraichir
+		return b
+	end
+	f.filetRoles = ch.Aplat(f, ch.C.orSombre, 0.8) f.filetRoles:SetHeight(1)
+	f.titreRoles = ch.Texte(f, "Etiquette", ch.C["or"]) f.titreRoles:SetText("RÔLES DE LA SOIRÉE")
+	f.de = Choix(0, function (b)
+		local choisi = Raid.db.reglages.desenchanteur
+		local qui = Raid.Desenchanteur and Raid.Desenchanteur()
+		b.t:SetText("Désenchanteur : " .. (choisi and choisi or ("auto" .. (qui and (" (" .. qui .. ")") or " · personne")))
+			.. Gris("  clic : changer"))
+	end, function () Raid.db.reglages.desenchanteur = Suivant(Raid.db.reglages.desenchanteur) end,
+	"Le désenchanteur : auto prend le premier présent de la liste du site ; sinon un présent choisi ici. Sans désenchanteur, l'objet part à la banque.")
+	f.banque = Choix(0, function (b)
+		local choisi = Raid.db.reglages.banquier
+		local qui = choisi and Raid.Banquier() == choisi and choisi or nil
+		b.t:SetText("Banque : " .. (not qui and "le maître du butin" or qui == Raid.MonNom() and "toi" or qui) .. Gris("  clic : changer"))
+	end, function () Raid.db.reglages.banquier = Suivant(Raid.db.reglages.banquier) end,
+	"Qui reçoit ce qui part à la banque de guilde : le maître du butin par défaut, ou un présent choisi ici (l'objet lui est donné ou remis par échange).")
+	f.regles = Choix(0, function (b)
+		local n = #(Raid.db.reglages.regles or {})
+		b.t:SetText("Règles fixes : " .. (n == 0 and "aucune" or n) .. Gris("  clic : les voir"))
+	end, function () if Raid.Executer then Raid.Executer("regle") end end,
+	"Les objets qui partent d'office (un nom ou un objet, vers un joueur, le désenchanteur ou la banque) : /opus raid regle pour les ajouter ou les retirer.")
+	f.reglages = Choix(0, function (b) b.t:SetText("Réglages du butin…") end,
+		function () if Opus.OuvrirReglagesButin then Opus.OuvrirReglagesButin() end end,
+		"Les durées des tours (objection, vote, Suicide King), la part de la guilde pour une soirée, l'échange automatique.")
+
 	-- les gestes : une seule action en toutes lettres (ouvrir la soirée), les autres en icônes cerclées de fer, à droite
 	f.ouvrir = ch.BoutonPrincipal(f, "Ouvrir la soirée", function () Raid.OuvrirSoiree() Pupitre.Rafraichir() end)
-	f.ouvrir:SetPoint("BOTTOMLEFT", 14, 12)
+	f.ouvrir:SetPoint("TOPLEFT", 14, -(HAUT - 42))
 	f.ouvrir:SetScript("OnEnter", function (self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Ouvrir la soirée de guilde", 1, 1, 1)
@@ -215,8 +272,20 @@ function Pupitre.Rafraichir ()
 	local n, tour, chrono, trancher, remettre = EnCours()
 	local replie = Db().replie
 
-	-- replié : une ligne, l'état et le tour le plus pressé
-	f:SetHeight(replie and HAUT_REPLIE or HAUT)
+	-- replié : une ligne, l'état et le tour le plus pressé ; déplié, les rôles sous les gestes s'ils sont ouverts
+	local roles = Db().roles and not replie
+	f:SetHeight(replie and HAUT_REPLIE or (HAUT + (roles and HAUT_ROLES or 0)))
+	for _, e in ipairs({ f.filetRoles, f.titreRoles, f.de, f.banque, f.regles, f.reglages }) do e:SetShown(roles) end
+	f.roue:SetShown(not replie)
+	if roles then
+		local y0 = -HAUT + 6
+		f.filetRoles:ClearAllPoints() f.filetRoles:SetPoint("TOPLEFT", 16, y0) f.filetRoles:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+		f.titreRoles:ClearAllPoints() f.titreRoles:SetPoint("TOPLEFT", 16, y0 - 8)
+		for k, b in ipairs({ f.de, f.banque, f.regles, f.reglages }) do
+			b:ClearAllPoints() b:SetPoint("TOPLEFT", 16, y0 - 22 - (k - 1) * 17) b:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+			b.maj(b)
+		end
+	end
 	f.titre:SetShown(not replie)
 	f.court:SetShown(replie)
 	f.court:SetText(court .. (tour and Gris(" · " .. tour .. " " .. chrono) or ""))
@@ -271,7 +340,7 @@ function Pupitre.Rafraichir ()
 	for _, b in ipairs({ f.rapport, f.bridge, f.volet, f.fermerSoiree }) do
 		if b:IsShown() then
 			b:ClearAllPoints()
-			if precedent then b:SetPoint("RIGHT", precedent, "LEFT", -4, 0) else b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14) end
+			if precedent then b:SetPoint("RIGHT", precedent, "LEFT", -4, 0) else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -(HAUT - 40)) end
 			precedent = b
 		end
 	end

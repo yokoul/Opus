@@ -13,11 +13,11 @@ local ALERTE = 20 * 60              -- secondes d'échange restantes sous lesque
 
 local function IdDe (lien) return tonumber((lien or ""):match("item:(%d+)")) end
 
--- les attributions qui attendent leur remise (attribuées ou au désenchantement, pas encore remises)
+-- les attributions qui attendent leur remise (attribuées, au désenchantement, ou au banquier, pas encore remises)
 function Raid.ARemettre ()
 	local liste = {}
 	for _, a in ipairs(Raid.attributions) do
-		if (a.etat == "attribue" or a.etat == "de") and a.attributaire and not a.remis then liste[#liste + 1] = a end
+		if (a.etat == "attribue" or a.etat == "de" or a.etat == "banque") and a.attributaire and not a.remis then liste[#liste + 1] = a end
 	end
 	return liste
 end

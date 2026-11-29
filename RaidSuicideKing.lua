@@ -102,16 +102,26 @@ function Raid.Desenchanteur ()
 	end
 end
 
--- Au désenchantement : le désenchanteur, sinon la banque. comment : ajouté à l'annonce.
+-- Le banquier de la soirée : celui que le maître du butin a choisi (pupitre), s'il est là ; sinon le maître du butin.
+function Raid.Banquier ()
+	local presents = Raid.Presents()
+	local choisi = Raid.db.reglages.banquier
+	if choisi and choisi ~= "" and (not presents or presents[choisi]) then return choisi end
+	return Raid.MonNom()
+end
+
+-- Au désenchantement : le désenchanteur, sinon la banque (au banquier, qu'on lui remet s'il n'est pas le maître du
+-- butin). comment : ajouté à l'annonce.
 function Raid.Desenchanter (a, comment)
 	local qui = Raid.Desenchanteur()
-	a.etat, a.attributaire = qui and "de" or "banque", qui
+	local banquier = Raid.Banquier()
+	a.etat, a.attributaire = qui and "de" or "banque", qui or (banquier ~= Raid.MonNom() and banquier or nil)
 	a.evenementA = Raid.Noter("A", { tombe = a.evenementT, attributaire = qui or "", voie = a.etat })
-	if qui and Raid.ApresAttribution then Raid.ApresAttribution(a) end
+	if a.attributaire and Raid.ApresAttribution then Raid.ApresAttribution(a) end
 	if Raid.DiffuserAttribution then Raid.DiffuserAttribution(a) end
 	if Raid.Detaillees() or a.decision then
 		Raid.Annoncer(string.format("#%d %s%s : %s.", a.n, a.lien, comment or "",
-			qui and ("désenchantement par " .. qui) or "aucun désenchanteur présent, pour la banque"))
+			qui and ("désenchantement par " .. qui) or ("aucun désenchanteur présent, pour la banque (" .. banquier .. ")")))
 	else
 		Raid.Annoncer(string.format("#%d %s » %s.", a.n, a.lien, qui and ("désenchantement (" .. qui .. ")") or "banque"))
 	end

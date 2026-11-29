@@ -234,6 +234,13 @@ end
 
 Opus.Page("reglages", "Réglages", Construire, Rafraichir)
 
+-- la vue « Butin » des réglages, ouverte d'ailleurs (le pupitre de la soirée)
+function Opus.OuvrirReglagesButin ()
+	vue = "butin"
+	Opus.Fenetre(true)
+	if Opus.Afficher then Opus.Afficher("reglages") end
+end
+
 -- /opus apropos : la vue « À propos » des réglages
 Opus.Commande("apropos", "apropos", "à propos d'Opus : contact, Discord, commandes", function ()
 	vue = "apropos"
