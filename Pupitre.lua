@@ -186,8 +186,10 @@ local function Construire ()
 	f.volet = Icone("Interface\\Icons\\INV_Misc_Book_09", "Le volet du butin", "Les objets, les tours en cours, ce qu'il reste à faire.", function ()
 		if OpusDB and OpusDB.volet and OpusDB.volet.ancien then Raid.MontrerButin() else Opus.Volet.Ouvrir(true) end
 	end)
-	f.fermerSoiree = Icone("Interface\\Icons\\Spell_Holy_RemoveCurse", "Fermer la soirée", "Le butin ne suit plus les règles d'Opus ; le rapport part au site par le bridge à la déconnexion.",
+	-- fermer la soirée : la croix rouge du jeu (l'appel « pas prêt »), sans rogner ses bords
+	f.fermerSoiree = Icone("Interface\\RaidFrame\\ReadyCheck-NotReady", "Fermer la soirée", "Le butin ne suit plus les règles d'Opus ; le rapport part au site par le bridge à la déconnexion.",
 		function () StaticPopup_Show("OPUS_FERMER_SOIREE") end)
+	f.fermerSoiree.image:SetTexCoord(0, 1, 0, 1)
 
 	Placer()
 	Pupitre.cadre = f
