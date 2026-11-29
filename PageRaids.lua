@@ -204,7 +204,7 @@ local function TexteListe ()
 				end
 			end
 		end
-		if #lignes == 0 then L(Opus.Gris("Pas de liste sur le site pour les paliers en cours. Les listes se font sur opus-guild.eu, page Raids.")) end
+		if #lignes == 0 then L(Opus.Gris("Pas de liste sur le site pour les raids en cours. Les listes se font sur opus-guild.eu, page Raids.")) end
 		return table.concat(lignes, "\n")
 	end
 	-- sans bridge : ce que dit l'instantané importé (le maître du butin et son second)
@@ -215,7 +215,7 @@ local function TexteListe ()
 			for _, c in ipairs(candidats) do if c.nom == moi then souhaits[#souhaits + 1] = { id = id, rang = c.rang } end end
 		end
 		table.sort(souhaits, function (a, b) return a.rang < b.rang end)
-		L(Opus.Normal(i.tier ~= "" and i.tier or "Palier") .. Opus.Gris(" · d'après l'instantané importé"))
+		L(Opus.Normal(i.tier ~= "" and i.tier or "Raid") .. Opus.Gris(" · d'après l'instantané importé"))
 		for _, s in ipairs(souhaits) do L("   " .. Opus.Normal(s.rang .. ".") .. " " .. Raid.LienDe(s.id)) end
 		local sk = (Raid.db.soiree and Raid.db.soiree.sk) or i.sk or {}
 		for k, nom in ipairs(sk) do if nom == moi then L(Opus.Gris("Suicide King : rang " .. k .. " sur " .. #sk)) end end
@@ -254,7 +254,7 @@ local function TexteHistorique ()
 			end
 		end
 	end
-	if #lignes == 0 then return Opus.Gris("Aucune soirée validée pour les paliers en cours.") end
+	if #lignes == 0 then return Opus.Gris("Aucune soirée validée pour les raids en cours.") end
 	return table.concat(lignes, "\n")
 end
 
@@ -375,7 +375,7 @@ local function RafraichirSoir (cadre)
 	local nouveau = gere and texte ~= nil and not (i and texte:find(i.id, 1, true))
 	cadre.duBridge:SetEnabled(nouveau)
 	cadre.duBridge:SetGenre(nouveau and "prim" or "sec")
-	cadre.duBridge.raison = not texte and "Le bridge n'a pas apporté d'instantané (pas officier du butin, ou pas de palier ouvert)."
+	cadre.duBridge.raison = not texte and "Le bridge n'a pas apporté d'instantané (pas officier du butin, ou pas de raid ouvert)."
 		or (i and texte:find(i.id, 1, true)) and "L'instantané du bridge est déjà importé." or ("L'import " .. Raid.QuiPeut() .. ".")
 	cadre.detail:SetEnabled(i ~= nil)
 	cadre.detail.raison = "Aucun instantané importé."
@@ -478,12 +478,12 @@ local function ConstruireSoir (cadre, largeur)
 		if texte and Raid.ImporterInstantane(texte) then Opus.Rafraichir() end
 	end, "sec")
 	cadre.duBridge:SetPoint("RIGHT", cadre.importer, "LEFT", -6, 0)
-	Bulle(cadre.duBridge, "Importer depuis le bridge", "L'instantané du palier en cours, apporté par le bridge à ta connexion (un rapport validé depuis demande un /reload, le bridge allumé).")
+	Bulle(cadre.duBridge, "Importer depuis le bridge", "L'instantané du raid en cours, apporté par le bridge à ta connexion (un rapport validé depuis demande un /reload, le bridge allumé).")
 	cadre.detail = Raid.Bouton(cadre, "Détail", 66, function () Raid.Executer("etat") end, "sec")
 	cadre.detail:SetPoint("RIGHT", cadre.duBridge, "LEFT", -6, 0)
 	Bulle(cadre.detail, "Détail de l'instantané", function ()
 		local i = Raid.db.instantane
-		return i and string.format("%s, palier %s : %s, %s. Importé le %s par %s. Le détail complet part dans la discussion.", i.id, i.tier ~= "" and i.tier or "?",
+		return i and string.format("%s, raid %s : %s, %s. Importé le %s par %s. Le détail complet part dans la discussion.", i.id, i.tier ~= "" and i.tier or "?",
 			Pluriel(i.nJoueurs, "joueur"), Pluriel(i.nObjets, "objet"), date("%d/%m à %H:%M", i.importe or i.date), i.par or "?") or ""
 	end)
 
@@ -506,7 +506,7 @@ local function ConstruireSoir (cadre, largeur)
 	cadre.rapport = Texte(-286, largeur - 140)
 	cadre.exporter = Raid.Bouton(cadre, "Exporter…", 90, function () Raid.Exporter() end, "sec")
 	cadre.exporter:SetPoint("TOPRIGHT", -8, -280)
-	Bulle(cadre.exporter, "Exporter le rapport", "Avec le bridge, le rapport part tout seul au site à la déconnexion. Sans lui, à coller sur le site, page Raids, « Rapports » du palier. Rien ne compte en double.")
+	Bulle(cadre.exporter, "Exporter le rapport", "Avec le bridge, le rapport part tout seul au site à la déconnexion. Sans lui, à coller sur le site, page Raids, « Rapports » du raid. Rien ne compte en double.")
 end
 
 ------------------------------------------------------------------------

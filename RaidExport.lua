@@ -109,7 +109,7 @@ local function Construire ()
 	aide:SetPoint("TOPLEFT", 12, -12) aide:SetPoint("TOPRIGHT", -12, -12)
 	aide:SetJustifyH("LEFT") aide:SetSpacing(3)
 	aide:SetText("Avec le bridge, le rapport part tout seul au site à la déconnexion (ou au /reload). Sans lui : copie la chaîne "
-		.. "(Ctrl+C, elle est déjà sélectionnée) et colle-la sur le site Opus, page « Rapports » du palier. Rien ne compte en double.")
+		.. "(Ctrl+C, elle est déjà sélectionnée) et colle-la sur le site Opus, page « Rapports » du raid. Rien ne compte en double.")
 	f.texte = CreateFrame("EditBox", nil, z, "InputBoxTemplate")
 	f.texte:SetSize(410, 20) f.texte:SetPoint("TOPLEFT", 18, -56) f.texte:SetAutoFocus(true)
 	f.texte:SetMaxLetters(0)

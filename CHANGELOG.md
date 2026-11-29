@@ -9,10 +9,12 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 - Les envies de donjon ne proposent plus « Maintenant » : l'expédition Raid-Helper qui en naissait, un quart d'heure plus tard, avait déjà ses inscriptions closes. « Ce soir » devient le choix par défaut. Les envies « maintenant » des versions précédentes restent affichées.
 
 ### Raids
+- On parle désormais de « raid » et non plus de « palier » : une liste de souhaits par raid, comme sur le site.
 - Les règles fixes (/opus raid regle) ne s'ajoutent et ne se retirent plus qu'avec le droit de gérer le butin (/opus raid droits) ; la liste reste lisible par tous.
 
 ### English
 - Dungeon wishes no longer offer "Now": the Raid-Helper event it created, a quarter of an hour later, already had its sign-ups closed. "Tonight" is now the default. "Now" wishes from earlier versions are still shown.
+- "Tier" (palier) is now called "raid": one wish list per raid, as on the website.
 - Fixed loot rules (/opus raid regle) can only be added or removed with the right to manage loot (/opus raid droits); anyone can still list them.
 
 ## 0.33.0

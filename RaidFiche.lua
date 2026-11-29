@@ -27,7 +27,7 @@ local TERMES = {
 -- les motifs tout prêts, complétés au clavier si besoin
 local MOTIFS = {
 	{ "Rang 1", "rang 1 de sa liste" },
-	{ "Moins servi", "moins servi du palier" },
+	{ "Moins servi", "moins servi du raid" },
 	{ "Rôle", "besoin du rôle" },
 }
 
@@ -171,7 +171,7 @@ local function Construire ()
 		return t
 	end
 	f.teteNom = Tete("candidat présent", 12, 132) f.teteRang = Tete("rang · rôle", 148, 70) Tete("porté", PORTE, 84) Tete("ce qui change", CHANGE, 140) f.teteScore = Tete("score", X, BARRE)
-	f.teteSoir = Tete("ce soir", X + BARRE + 56, 52) Tete("palier", X + BARRE + 108, 52)
+	f.teteSoir = Tete("ce soir", X + BARRE + 56, 52) Tete("raid", X + BARRE + 108, 52)
 	f.haut = 66
 	f.absents = z:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	f.absents:SetJustifyH("LEFT") f.absents:SetWidth(LARGEUR - 40) f.absents:SetWordWrap(false)
@@ -384,7 +384,7 @@ function Raid.RafraichirFiche ()
 	f.absents:ClearAllPoints() f.absents:SetPoint("TOPLEFT", 12, -y)
 	y = y + 18
 	f.legende:ClearAllPoints() f.legende:SetPoint("TOPLEFT", 12, -y)
-	f.palierAbsent:SetText(palier and "" or "palier : pas de flux du bridge")
+	f.palierAbsent:SetText(palier and "" or "raid : pas de flux du bridge")
 	y = y + 22
 	f.bas:SetShown(f.decider)
 	f.annoncer:SetShown(not a and f.objetButin ~= nil and Raid.PeutGerer())
