@@ -748,6 +748,12 @@ local function CreerVolet ()
 	v.direct.plus = Texte(v.direct, "Petit", C.poussiere) v.direct.plus:SetPoint("BOTTOMLEFT", 8, 2)
 	v.ailleurs = Texte(c, "Texte", C.poussiere) v.ailleurs:SetPoint("TOPLEFT", 8, -110)
 	v.ailleurs:SetText("Démonstration : seul l'onglet Objets est rempli.")
+	-- Ma liste et Ce soir : un titre, des lignes courtes (rang, icône, objet, état), une note
+	v.simple = CreateFrame("Frame", nil, c)
+	v.simple:SetPoint("TOPLEFT", 0, -96) v.simple:SetPoint("BOTTOMRIGHT", 0, 0)
+	v.simple.titre = Texte(v.simple, "Etiquette", C.pale) v.simple.titre:SetPoint("TOPLEFT", 8, -6) v.simple.titre:SetPoint("RIGHT", -8, 0)
+	v.simple.note = Texte(v.simple, "Texte", C.poussiere) v.simple.note:SetWordWrap(true) v.simple.note:SetWidth(INTERIEUR - 16)
+	v.simple.lignes = {}
 
 	-- en pied : ce qui reste à tomber sur ta liste
 	v.pied = CreateFrame("Frame", nil, c) v.pied:SetAllPoints()
@@ -768,8 +774,9 @@ local function CreerVolet ()
 		local demo = Demo.actif
 		self.registre:SetShown(demo and self.onglet == 1) self.pied:SetShown(demo)
 		self.direct:SetShown(not demo and self.onglet == 1)
-		self.ailleurs:SetShown(self.onglet ~= 1)
-		self.ailleurs:SetText(demo and "Démonstration : seul l'onglet Objets est rempli." or "Bientôt : ta liste et la soirée, ici.")
+		self.ailleurs:SetShown(demo and self.onglet ~= 1)
+		self.simple:SetShown(not demo and self.onglet ~= 1)
+		if not demo and self.onglet ~= 1 then Volet.RemplirSimple(self.simple, self.onglet) end
 		self.lieu:SetText(demo and DEMO.lieu or (GetRealZoneText and GetRealZoneText() or ""))
 		if not demo then
 			local n = PourToi()
@@ -1517,6 +1524,90 @@ local function EtiquetteDe (f, texte, sens)
 	if not e then e = Etiquette(f, texte, sens) e:SetPoint("TOPRIGHT", -6, -15) f.etiquettes[cle] = e end
 	e.texte:SetText(texte)
 	return e
+end
+
+-- une ligne de Ma liste ou de Ce soir : rang, icône, objet, état à droite ; l'infobulle de l'objet au survol
+local HAUT_SIMPLE = 26
+local function LigneSimple (r, k)
+	if r.lignes[k] then return r.lignes[k] end
+	local f = CreateFrame("Button", nil, r)
+	f:SetSize(INTERIEUR - 8, HAUT_SIMPLE)
+	f.rang = Texte(f, "Petit", C.orVif) f.rang:SetPoint("LEFT", 4, 0) f.rang:SetWidth(18) f.rang:SetJustifyH("CENTER")
+	f.icone = f:CreateTexture(nil, "ARTWORK") f.icone:SetSize(20, 20) f.icone:SetPoint("LEFT", 26, 0) f.icone:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	f.etat = Texte(f, "Petit", C.poussiere) f.etat:SetPoint("RIGHT", -4, 0) f.etat:SetJustifyH("RIGHT")
+	f.nom = Texte(f, "Texte") f.nom:SetPoint("LEFT", 52, 0) f.nom:SetPoint("RIGHT", f.etat, "LEFT", -8, 0)
+	f.filet = Aplat(f, C.encre, 0.8) f.filet:SetHeight(1) f.filet:SetPoint("BOTTOMLEFT") f.filet:SetPoint("BOTTOMRIGHT")
+	f:SetScript("OnClick", function (self)
+		if IsModifiedClick and IsModifiedClick("CHATLINK") and self.lien and self.lien:find("|H", 1, true) then ChatEdit_InsertLink(self.lien) end
+	end)
+	f:SetScript("OnEnter", function (self)
+		if not self.id then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if self.lien and self.lien:find("|H", 1, true) then GameTooltip:SetHyperlink(self.lien) else GameTooltip:SetItemByID(self.id) end
+		GameTooltip:Show()
+	end)
+	f:SetScript("OnLeave", GameTooltip_Hide)
+	r.lignes[k] = f
+	return f
+end
+
+local ETATS_SOIR = { delai = "objections", vote = "vote", sk = "Suicide King", trancher = "à trancher", de = "désenchanté", banque = "banque" }
+
+-- Ma liste (2) et Ce soir (3)
+function Volet.RemplirSimple (r, onglet)
+	local titre, lignes, note = nil, {}, nil
+	if onglet == 2 then
+		local objets
+		-- « a and f() » ne garderait que la première valeur rendue
+		if Raid.MaListeDuSoir then titre, objets, note = Raid.MaListeDuSoir() end
+		for _, o in ipairs(objets or {}) do
+			local etat
+			if o.tombe then etat = Moi() == o.tombe and "|cff7fd17fà toi ce soir|r" or ("ce soir : " .. Nom(o.tombe))
+			elseif o.recu then etat = "|cff7fd17freçu le " .. date("%d/%m", o.recu) .. "|r"
+			else etat = "en attente" end
+			lignes[#lignes + 1] = { id = o.id, lien = o.lien, rang = o.rang, etat = etat, pale = o.recu ~= nil and not o.tombe }
+		end
+		if not note and #lignes == 0 then note = "Ta liste est vide pour ce raid." end
+	else
+		local o = Raid.db and Raid.db.ouverte
+		titre = o and ("SOIRÉE OUVERTE DEPUIS " .. date("%H:%M", o.debut)) or "SOIRÉE FERMÉE"
+		for _, a in ipairs(Raid.ButinDuSoir and Raid.ButinDuSoir() or {}) do
+			local etat
+			if a.etat == "attribue" then etat = a.qui and (Moi() == a.qui and "|cff7fd17fà toi|r" or ("à " .. Nom(a.qui))) or "attribué"
+			elseif a.etat == "banque" then etat = "banque" .. (a.qui and (" · " .. Nom(a.qui)) or "")
+			else etat = ETATS_SOIR[a.etat] or "en cours" end
+			lignes[#lignes + 1] = { id = a.id, lien = a.lien, etat = etat }
+		end
+		if #lignes == 0 then
+			note = o and "Rien d'annoncé encore. Les objets attribués ce soir s'ajoutent ici, avec à qui ils sont allés."
+				or "Les objets attribués pendant la soirée de guilde s'affichent ici, avec à qui ils sont allés."
+		end
+	end
+	r.titre:SetText(titre and titre:upper() or "")
+	for _, f in ipairs(r.lignes) do f:Hide() end
+	local y, place = -26, r:GetHeight() - 60
+	local montrees = 0
+	for k, l in ipairs(lignes) do
+		if -y + HAUT_SIMPLE > place and k < #lignes then break end
+		local f = LigneSimple(r, k)
+		f.id, f.lien = l.id, l.lien
+		f.rang:SetText(l.rang and tostring(l.rang) or "")
+		f.icone:SetTexture(Icone(l.id))
+		local nom, _, q = InfoObjet(l.id)
+		if not nom and Demander then pcall(Demander, l.id) end
+		f.nom:SetText(nom or ((l.lien or ""):match("%[(.-)%]")) or ("objet " .. l.id))
+		f.nom:SetTextColor(Qualite(q or 4))
+		f.etat:SetText(l.etat or "")
+		f:SetAlpha(l.pale and 0.6 or 1)
+		f:ClearAllPoints() f:SetPoint("TOPLEFT", 4, y)
+		f:Show()
+		y = y - HAUT_SIMPLE
+		montrees = k
+	end
+	local caches = #lignes - montrees
+	if caches > 0 then note = "et " .. caches .. " de plus" .. (note and (" · " .. note) or "") end
+	r.note:SetShown(note ~= nil)
+	if note then r.note:ClearAllPoints() r.note:SetPoint("TOPLEFT", 8, y - 10) r.note:SetText(note) end
 end
 
 function Volet.RemplirDirect (r)

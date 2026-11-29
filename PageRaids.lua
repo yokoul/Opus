@@ -226,6 +226,67 @@ local function TexteListe ()
 end
 
 ------------------------------------------------------------------------
+-- pour les onglets du volet (Volet.lua) : ma liste et le butin du soir, en lignes courtes
+------------------------------------------------------------------------
+
+-- ce soir : chaque objet attribué ou en cours, d'après les annonces reçues et, chez le maître du butin, ses attributions
+-- { id, lien, qui, etat }, dans l'ordre des annonces ; un objet vu des deux côtés ne compte qu'une fois
+function Raid.ButinDuSoir ()
+	local liste, vus = {}, {}
+	local function Ajouter (a)
+		local cle = (a.ml or "") .. ":" .. (a.n or "") .. ":" .. (a.id or "")
+		if not a.id or vus[cle] then return end
+		vus[cle] = true
+		liste[#liste + 1] = { id = a.id, lien = a.lien or Raid.LienDe(a.id), qui = a.attributaire, etat = a.etat }
+	end
+	for _, a in ipairs(Raid.attributions or {}) do Ajouter({ ml = Raid.MonNom(), n = a.n, id = a.id, lien = a.lien, attributaire = a.attributaire, etat = a.etat }) end
+	for _, a in ipairs(Raid.annonces or {}) do Ajouter(a) end
+	return liste
+end
+
+-- à qui un objet est allé ce soir, ou nil
+local function TombeCeSoir (id)
+	for _, a in ipairs(Raid.ButinDuSoir()) do
+		if a.id == id and (a.etat == "attribue" or a.etat == "de" or a.etat == "banque") then return a.qui or "la guilde", a.etat end
+	end
+end
+
+-- ma liste : celle du perso joué (le site, par le bridge ; à défaut l'instantané importé). Rend le titre, les objets
+-- { id, lien, rang, recu (date), tombe (à qui ce soir) }, et une note quand il n'y a rien à montrer
+function Raid.MaListeDuSoir ()
+	local flux = Raid.Flux()
+	if flux then
+		local trouvee, autre
+		for _, p in ipairs(flux.paliers) do
+			for _, l in ipairs(type(p.listes) == "table" and p.listes or {}) do
+				if Moi(l.perso) then trouvee = trouvee or { p = p, l = l } else autre = autre or { p = p, l = l } end
+			end
+		end
+		local x = trouvee or autre
+		if not x then return nil, {}, "Pas de liste sur le site pour les raids en cours. Les listes se font sur opus-guild.eu, page Raids." end
+		local objets = {}
+		for _, o in ipairs(x.l.objets or {}) do
+			objets[#objets + 1] = { id = o.id, lien = Lien(o), rang = o.rang, recu = o.recu, tombe = TombeCeSoir(o.id) }
+		end
+		local titre = (x.p.nom or x.p.code or "Raid") .. " · " .. (x.l.perso or "?")
+		local note = not trouvee and ("Liste de " .. (x.l.perso or "?") .. " : aucune pour le perso joué.") or nil
+		return titre, objets, note
+	end
+	local i, moi = Raid.db.instantane, Raid.MonNom()
+	if i and i.souhaits then
+		local objets = {}
+		for id, candidats in pairs(i.souhaits) do
+			for _, c in ipairs(candidats) do
+				if c.nom == moi then objets[#objets + 1] = { id = id, lien = Raid.LienDe(id), rang = c.rang, tombe = TombeCeSoir(id) } end
+			end
+		end
+		table.sort(objets, function (a, b) return a.rang < b.rang end)
+		if #objets > 0 then return ((i.tier ~= "" and i.tier) or "Raid") .. " · d'après l'instantané", objets end
+	end
+	return nil, {}, "Ta liste arrive ici avec le bridge (opus-guild.eu/bridge) : installe-le, puis reconnecte-toi."
+end
+
+------------------------------------------------------------------------
 -- Historique
 ------------------------------------------------------------------------
 
