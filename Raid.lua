@@ -347,6 +347,8 @@ Raid.VerifierSoiree = Verifier
 -- de la guilde.
 function Raid.OuvrirSoiree ()
 	if not Raid.PeutMenerSoiree() then Raid.Msg("ouvrir la soirée : " .. Raid.QUI_MENE .. ".") return false end
+	-- les deux addons mèneraient le butin ensemble (deux fenêtres, deux Suicide King, deux jeux de durées)
+	if Raid.AncienActif and Raid.AncienActif() then Raid.Msg(Raid.AVERTI_ANCIEN) return false end
 	if not IsInRaid() and not IsInGroup() then Raid.Msg("une soirée de guilde s'ouvre en raid.") return false end
 	local part, guilde, taille = Raid.PartGuilde()
 	if not part or part < Seuil() then

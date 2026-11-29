@@ -280,11 +280,15 @@ local function Lisse (t) return 1 - (1 - t) * (1 - t) end
 moteur:SetScript("OnUpdate", function ()
 	local now = GetTime()
 	local bouge = next(glissements) ~= nil
+	-- les fins de glissement après le parcours : elles peuvent en lancer d'autres (la banderole qui ressort quand le
+	-- volet rentre), et ajouter une clé pendant un pairs() le casse
+	local finis = {}
 	for f, g in pairs(glissements) do
 		local t = math.min(1, (now - g.debut) / GLISSE)
 		f.decal = g.de + (g.a - g.de) * Lisse(t)
-		if t >= 1 then glissements[f] = nil if g.fini then g.fini() end end
+		if t >= 1 then glissements[f] = nil if g.fini then finis[#finis + 1] = g.fini end end
 	end
+	for _, fini in ipairs(finis) do fini() end
 	-- un appel arrivé au bout de son temps tombe de lui-même, montré ou non
 	for id, a in pairs(appels) do
 		if a.fin and not a.clos and now >= a.fin then

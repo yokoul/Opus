@@ -59,6 +59,10 @@ end
 
 -- l'état de la soirée : la couleur du témoin, le texte court (replié) et sa raison
 local function Etat ()
+	-- l'ancien addon mène le butin à sa façon : tant qu'il est là, pas de soirée Opus
+	if Raid.AncienActif and Raid.AncienActif() and not Raid.db.ouverte then
+		return "suspendue", "OpusRaid encore activé", "désactive-le dans la liste des addons, puis relance le jeu"
+	end
 	local o = Raid.db.ouverte
 	local part, guilde, taille = Raid.PartGuilde()
 	if o then
@@ -198,7 +202,11 @@ local function Construire ()
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Ouvrir la soirée de guilde", 1, 1, 1)
 		GameTooltip:AddLine(string.format("Le butin suit les règles d'Opus tant que %d %% du groupe est de la guilde.", Raid.Seuil() * 100), nil, nil, nil, true)
-		if not self:IsEnabled() then GameTooltip:AddLine(Raid.PeutMenerSoiree() and "Une soirée s'ouvre en groupe ou en raid." or ("Ouvrir la soirée : " .. Raid.QUI_MENE .. "."), 1, 0.82, 0, true) end
+		if not self:IsEnabled() then
+			local pourquoi = (Raid.AncienActif and Raid.AncienActif()) and "L'ancien addon OpusRaid est encore activé : il mènerait le butin en même temps qu'Opus. Désactive-le dans la liste des addons, puis relance le jeu."
+				or Raid.PeutMenerSoiree() and "Une soirée s'ouvre en groupe ou en raid." or ("Ouvrir la soirée : " .. Raid.QUI_MENE .. ".")
+			GameTooltip:AddLine(pourquoi, 1, 0.82, 0, true)
+		end
 		GameTooltip:Show()
 	end)
 	f.ouvrir:SetScript("OnLeave", GameTooltip_Hide)
@@ -320,7 +328,7 @@ function Pupitre.Rafraichir ()
 	-- les gestes : ouvrir quand c'est possible ; les icônes à droite, fermer la soirée en premier quand elle est ouverte
 	local mene = Raid.PeutMenerSoiree()
 	f.ouvrir:SetShown(not o)
-	Activer(f.ouvrir, mene and IsInGroup())
+	Activer(f.ouvrir, mene and IsInGroup() and not (Raid.AncienActif and Raid.AncienActif()))
 	f.fermerSoiree:SetShown(o ~= nil)
 	Activer(f.fermerSoiree, mene)
 	f.fermerSoiree.raison = "Fermer la soirée : " .. Raid.QUI_MENE .. "."
