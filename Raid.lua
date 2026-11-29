@@ -230,6 +230,34 @@ function Raid.EstMaitreButin ()
 	return groupe == 0
 end
 
+-- le nom du maître du butin (comme la guilde l'écrit), ou nil hors du mode « maître du butin »
+function Raid.MaitreButin ()
+	local lire = (C_PartyInfo and C_PartyInfo.GetLootMethod) or GetLootMethod
+	if not lire then return nil end
+	local ok, methode, groupe, raid = pcall(lire)
+	if not ok or not (methode == "master" or (MASTER and methode == MASTER)) then return nil end
+	local nom
+	if raid then nom = GetRaidRosterInfo(raid)
+	elseif groupe == 0 then return Raid.MonNom()
+	elseif groupe then
+		local prenom, famille = UnitName("party" .. groupe)
+		nom = prenom and (famille and famille ~= "" and (prenom .. "-" .. famille) or prenom)
+	end
+	if not nom then return nil end
+	local m = Raid.Identifier(nom, true)
+	return m and m.nom or Raid.Court(nom)
+end
+
+-- La soirée telle que le maître du butin la diffuse (RaidComm.lua, message G) : c'est la sienne qui mène le butin, avec
+-- ses durées et son seuil. { ml, ouverte, debut, par, objection, vote, sk, seuil } ; nil chez lui, ou sans maître du
+-- butin qui ait Opus.
+Raid.ref = nil
+-- un autre que moi mène le butin : ses réglages comptent, et ouvrir ou fermer la soirée passe par lui
+function Raid.ParLeMaitre ()
+	local ml = Raid.MaitreButin()
+	return ml and ml ~= Raid.MonNom() and ml or nil
+end
+
 -- Qui gère le butin : le chef et les officiers de la guilde, le chef du raid, le maître du butin, les assistants,
 -- selon les réglages. Rend vrai et le titre retenu, ou faux.
 local TITRES = {
@@ -286,12 +314,17 @@ function Raid.PartGuilde ()
 	return guilde / #liste, guilde, #liste
 end
 
-local function Seuil () return Raid.db and Raid.db.reglages.seuilGuilde or 0.8 end
+-- le seuil et les durées : ceux du maître du butin quand un autre mène la soirée (les tours se comptent chez lui ;
+-- ici, c'est pour les afficher pareil partout)
+local function Ref () return Raid.ref and Raid.ParLeMaitre() == Raid.ref.ml and Raid.ref or nil end
+local function Seuil () local r = Ref() return (r and r.seuil) or (Raid.db and Raid.db.reglages.seuilGuilde) or 0.8 end
 Raid.Seuil = Seuil
 
 -- Les durées des tours, en secondes : réglables (Réglages, vue « Butin »), elles comptent chez le maître du butin.
 local DUREES = { objection = 180, vote = 120, sk = 60 }
 function Raid.Duree (quoi)
+	local ref = Ref()
+	if ref and ref[quoi] then return ref[quoi] end
 	local r = Raid.db and Raid.db.reglages
 	return (r and tonumber(r["duree_" .. quoi])) or DUREES[quoi]
 end
@@ -345,31 +378,39 @@ Raid.VerifierSoiree = Verifier
 
 -- Ouvre la soirée de guilde : en raid (ou en groupe, pour essayer), avec le droit de gérer le butin, et un raid assez
 -- de la guilde.
-function Raid.OuvrirSoiree ()
-	if not Raid.PeutMenerSoiree() then Raid.Msg("ouvrir la soirée : " .. Raid.QUI_MENE .. ".") return false end
+function Raid.OuvrirSoiree (pour)
+	if not pour and not Raid.PeutMenerSoiree() then Raid.Msg("ouvrir la soirée : " .. Raid.QUI_MENE .. ".") return false end
 	-- les deux addons mèneraient le butin ensemble (deux fenêtres, deux Suicide King, deux jeux de durées)
-	if Raid.AncienActif and Raid.AncienActif() then Raid.Msg(Raid.AVERTI_ANCIEN) return false end
+	if Raid.AncienActif and Raid.AncienActif() then Raid.Msg(Raid.AVERTI_ANCIEN) return false, "OpusRaid encore activé chez le maître du butin" end
 	if not IsInRaid() and not IsInGroup() then Raid.Msg("une soirée de guilde s'ouvre en raid.") return false end
+	-- un autre est maître du butin : c'est sa soirée qui mène le butin, la demande passe par lui
+	local ml = not pour and Raid.ParLeMaitre()
+	if ml then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("ouvrir", ml) or false end
 	local part, guilde, taille = Raid.PartGuilde()
 	if not part or part < Seuil() then
-		Raid.Msg(string.format("|cffff5555pas un raid de guilde|r : %d membres de la guilde sur %d (il en faut %d %%). Rien n'est ouvert.",
-			guilde or 0, taille or 0, Seuil() * 100))
-		return false
+		local raison = string.format("pas un raid de guilde : %d membres de la guilde sur %d (il en faut %d %%)", guilde or 0, taille or 0, Seuil() * 100)
+		Raid.Msg("|cffff5555" .. raison .. "|r. Rien n'est ouvert.")
+		return false, raison
 	end
-	Raid.db.ouverte = { debut = time(), par = Raid.MonNom() }
+	Raid.db.ouverte = { debut = time(), par = pour or Raid.MonNom() }
 	suspendue = false
 	Raid.Annoncer(string.format("Soirée de guilde ouverte : le butin suit les règles d'Opus (%d sur %d de la guilde).", guilde, taille))
+	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end
 	if Opus.Rafraichir then Opus.Rafraichir() end
 	return true
 end
 
-function Raid.FermerSoiree ()
-	if not Raid.db.ouverte then Raid.Msg("aucune soirée ouverte.") return end
-	if not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
+function Raid.FermerSoiree (pour)
+	if not Raid.db.ouverte then Raid.Msg("aucune soirée ouverte.") return false, "aucune soirée ouverte" end
+	if not pour and not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
+	local ml = not pour and Raid.ParLeMaitre()
+	if ml then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("fermer", ml) or false end
 	Raid.db.ouverte = nil
 	if Raid.Deposer then Raid.Deposer() end
-	Raid.Msg("soirée de guilde fermée. Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
+	Raid.Msg("soirée de guilde fermée" .. (pour and (" à la demande de " .. pour) or "") .. ". Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
+	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end
 	if Opus.Rafraichir then Opus.Rafraichir() end
+	return true
 end
 
 -- fermer la soirée se confirme, d'où qu'on la ferme (pupitre, onglet Raids) : un clic de travers ne doit pas l'arrêter

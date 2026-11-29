@@ -322,7 +322,11 @@ function Pupitre.Rafraichir ()
 	if remettre > 0 then quoi[#quoi + 1] = remettre .. " à remettre" end
 	local s = Raid.db.soiree
 	local evts = s and #s.evenements or 0
-	local vide = o and "Aucun objet en cours" or (evts > 0 and string.format("Rapport : %d événements à rendre", evts)) or nil
+	-- rien en cours, soirée ouverte : les durées qui comptent, celles du maître du butin
+	local ref = Raid.ParLeMaitre and Raid.ParLeMaitre()
+	local durees = string.format("Objection %s · vote %s · SK %s", Raid.TexteDuree(Raid.Duree("objection")), Raid.TexteDuree(Raid.Duree("vote")),
+		Raid.TexteDuree(Raid.Duree("sk"))) .. (ref and (Raid.ref and Raid.ref.ml == ref and (" · réglages de " .. ref) or (" · " .. ref .. " sans Opus ?")) or "")
+	local vide = o and durees or (evts > 0 and string.format("Rapport : %d événements à rendre", evts)) or nil
 	f.tour:SetText(#quoi > 0 and table.concat(quoi, Gris(" · ")) or (vide and Gris(vide) or ""))
 
 	-- les gestes : ouvrir quand c'est possible ; les icônes à droite, fermer la soirée en premier quand elle est ouverte

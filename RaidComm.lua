@@ -5,7 +5,12 @@
 --   S;n;itemID;secondes;item:…                        un Suicide King : les intéressés se déclarent
 --   R;n;état;attributaire;itemID;1                    la fin : attribue, trancher, de ou banque (1 : en direct)
 --   K;n;déclaré,déclaré…                              au Suicide King : les déclarés, du mieux placé au moins bien
+--   G;ouverte;début;par;objection;vote;sk;seuil       la soirée : ouverte (1) ou non (0), depuis quand, par qui, ses
+--                                                     durées (s) et son seuil (%) ; à l'ouverture, à la fermeture, à Q
+--   N;nom;raison                                       une demande de ce joueur refusée, et pourquoi
 -- Un joueur qui recharge envoie Q (où en est la soirée ?) : le maître du butin renvoie l'état des annonces.
+-- Un chef du raid ou un officier qui n'est pas maître du butin envoie H;ouvrir ou H;fermer : le maître du butin le fait
+-- chez lui (c'est sa soirée qui mène le butin), puis diffuse G.
 -- Les joueurs lui répondent, sur le même canal : O;n;motif (objection), B;n;candidat (un vote), W;n (je le veux),
 -- X;n (je passe, au Suicide King), L;n;nom (je le laisse, à ce candidat).
 -- Le canal raid (« !objection »…) reste ouvert à côté : un joueur sans addon, ou des messages d'addon bloqués en
@@ -49,6 +54,112 @@ function Raid.Diffuser (...)
 	return Envoyer(table.concat(champs, FS):sub(1, 250))
 end
 
+------------------------------------------------------------------------
+-- la soirée partagée : celle du maître du butin, la même pour tous
+------------------------------------------------------------------------
+
+local function Champ (v) return (tostring(v or ""):gsub("[;~]", " ")) end
+
+-- le maître du butin dit où en est sa soirée, avec ses réglages
+function Raid.DiffuserSoiree ()
+	if Raid.MaitreButin() ~= Raid.MonNom() then return false end
+	local o = Raid.db and Raid.db.ouverte
+	return Envoyer(table.concat({ "G", o and 1 or 0, o and o.debut or 0, Champ(o and o.par), Raid.Duree("objection"), Raid.Duree("vote"),
+		Raid.Duree("sk"), math.floor(Raid.Seuil() * 100 + 0.5) }, FS))
+end
+
+-- un chef du raid ou un officier demande au maître du butin d'ouvrir ou de fermer ; sans réponse, on le dit
+local attenteDe
+function Raid.DemanderAuMaitre (quoi, ml)
+	if not Envoyer("H" .. FS .. quoi) then Msg("impossible de joindre " .. ml .. " (messages d'addon refusés ici).") return false end
+	Msg((quoi == "ouvrir" and "ouverture" or "fermeture") .. " de la soirée demandée à " .. ml .. ", maître du butin : c'est sa soirée qui mène le butin.")
+	local jeton = {}
+	attenteDe = jeton
+	C_Timer.After(6, function ()
+		if attenteDe ~= jeton then return end
+		attenteDe = nil
+		Msg("|cffff5555pas de réponse de " .. ml .. "|r : il n'a peut-être pas Opus, ou une version sans soirée partagée. Il peut ouvrir la soirée lui-même.")
+	end)
+	return true
+end
+
+local function Recevoir_G (de, c)
+	if de ~= Raid.MaitreButin() then return end           -- seule la soirée du maître du butin compte
+	attenteDe = nil
+	local ouverte, debut = c[2] == "1", tonumber(c[3])
+	Raid.ref = { ml = de, ouverte = ouverte, debut = debut, par = c[4] ~= "" and c[4] or nil,
+		objection = tonumber(c[5]), vote = tonumber(c[6]), sk = tonumber(c[7]), seuil = tonumber(c[8]) and tonumber(c[8]) / 100 or nil }
+	local o = Raid.db.ouverte
+	if ouverte and not (o and o.debut == debut) then
+		Raid.db.ouverte = { debut = debut or time(), par = Raid.ref.par or de, ml = de }
+		Msg("soirée de guilde ouverte par " .. (Raid.ref.par or de) .. (Raid.ref.par ~= de and (", menée par " .. de .. ", maître du butin") or "") .. ".")
+	elseif not ouverte and o then
+		Raid.db.ouverte = nil
+		Msg("soirée de guilde fermée par " .. de .. ", maître du butin.")
+	end
+	if Opus.Rafraichir then Opus.Rafraichir() end
+	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
+end
+
+-- chez le maître du butin : une demande d'un chef du raid ou d'un officier de la guilde
+local function EstChef (nom)
+	if IsInRaid() then
+		for n = 1, GetNumGroupMembers() or 0 do
+			local rnom, rang = GetRaidRosterInfo(n)
+			if rang == 2 and rnom then
+				local m = Raid.Identifier(rnom, true)
+				if (m and m.nom or Raid.Court(rnom)) == nom then return true end
+			end
+		end
+		return false
+	end
+	for k = 1, 4 do
+		local u = "party" .. k
+		if UnitExists(u) and UnitIsGroupLeader(u) then
+			local prenom, famille = UnitName(u)
+			local brut = prenom and (famille and famille ~= "" and (prenom .. "-" .. famille) or prenom)
+			local m = brut and Raid.Identifier(brut, true)
+			if brut and (m and m.nom or Raid.Court(brut)) == nom then return true end
+		end
+	end
+	return false
+end
+
+local function Recevoir_H (de, m, c)
+	if Raid.MaitreButin() ~= Raid.MonNom() then return end
+	local quoi = c[2]
+	if quoi ~= "ouvrir" and quoi ~= "fermer" then return end
+	if not ((m and Opus.PeutConfigurer(m.grade)) or EstChef(de)) then
+		Envoyer(table.concat({ "N", Champ(de), "réservé aux officiers de la guilde et au chef du raid" }, FS))
+		return
+	end
+	local ok, raison
+	if quoi == "ouvrir" then
+		if Raid.db.ouverte then ok = true else ok, raison = Raid.OuvrirSoiree(de) end
+	else
+		if not Raid.db.ouverte then ok = true else ok, raison = Raid.FermerSoiree(de) end
+	end
+	if ok then Raid.DiffuserSoiree() else Envoyer(table.concat({ "N", Champ(de), Champ(raison or "refusé") }, FS)) end
+end
+
+-- l'état est redit quand le groupe change (un joueur qui arrive) et quand le maître du butin change
+local diffusion
+local function DireBientot ()
+	if diffusion then return end
+	diffusion = true
+	C_Timer.After(3, function () diffusion = nil Raid.DiffuserSoiree() end)
+end
+Raid.Ecoute("GROUP_ROSTER_UPDATE", function () if IsInGroup() and Raid.MaitreButin() == Raid.MonNom() then DireBientot() end end)
+Raid.Ecoute("PARTY_LOOT_METHOD_CHANGED", function ()
+	if not IsInGroup() then return end
+	if Raid.MaitreButin() == Raid.MonNom() then DireBientot()
+	else
+		Raid.ref = nil
+		C_Timer.After(2, function () if IsInGroup() then Raid.DemanderEtat() end end)
+	end
+end)
+Raid.Ecoute("GROUP_LEFT", function () Raid.ref = nil end)
+
 -- côté joueur : après un rechargement en groupe, demander l'état de la soirée au maître du butin
 function Raid.DemanderEtat () return Envoyer("Q;0") end
 Raid.Ecoute("PLAYER_ENTERING_WORLD", function (premiere, rechargement)
@@ -73,7 +184,17 @@ Raid.Ecoute("CHAT_MSG_ADDON", function (prefixe, message, canal, expediteur)
 	local de = m and m.nom or Raid.Court(expediteur)
 	-- « où en est la soirée ? » : le maître du butin renvoie l'état
 	if c[1] == "Q" then
-		if de ~= moi and #Raid.attributions > 0 and Raid.RenvoyerEtat then Raid.RenvoyerEtat() end
+		if de ~= moi then
+			Raid.DiffuserSoiree()
+			if #Raid.attributions > 0 and Raid.RenvoyerEtat then Raid.RenvoyerEtat() end
+		end
+		return
+	end
+	-- la soirée partagée
+	if c[1] == "G" then if de ~= moi then Recevoir_G(de, c) end return end
+	if c[1] == "H" then if de ~= moi then Recevoir_H(de, m, c) end return end
+	if c[1] == "N" then
+		if c[2] == moi then attenteDe = nil Msg("|cffff5555" .. de .. " (maître du butin) refuse|r : " .. (c[3] or "?") .. ".") end
 		return
 	end
 	-- une réponse d'un joueur : seul le client qui a annoncé l'écoute
