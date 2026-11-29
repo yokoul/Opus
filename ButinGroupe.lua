@@ -58,6 +58,11 @@ local PHRASES = {
 	{ "LOOT_ROLL_WON", "gagne", nom = 1, objet = 2 },
 	{ "LOOT_ROLL_YOU_WON", "gagne", objet = 1 },
 	{ "LOOT_ROLL_ALL_PASSED", "personne", objet = 1 },
+	-- l'objet arrive dans les sacs : donné par le maître du butin (son menu ou celui d'Opus), ou ramassé
+	{ "LOOT_ITEM", "recoit", nom = 1, objet = 2 },
+	{ "LOOT_ITEM_MULTIPLE", "recoit", nom = 1, objet = 2 },
+	{ "LOOT_ITEM_SELF", "recoit", objet = 1 },
+	{ "LOOT_ITEM_SELF_MULTIPLE", "recoit", objet = 1 },
 }
 local motifs
 local function Motifs ()
@@ -593,7 +598,7 @@ end
 Raid.Ecoute("CHAT_MSG_LOOT", function (message)
 	if #tirages == 0 or type(message) ~= "string" or (issecretvalue and issecretvalue(message)) then return end
 	local l = Lire(message)
-	if not l or not l.id then return end
+	if not l or not l.id or l.quoi == "recoit" then return end
 	local t = Tirage(l)
 	if not t then return end
 	if l.quoi == "gagne" then t.gagnant, t.finie = l.nom, GetTime()

@@ -140,6 +140,27 @@ Raid.Ecoute("UI_INFO_MESSAGE", function (_, message)
 	end
 end)
 
+-- donné par le menu du maître du butin du jeu (pas par « Donner » d'Opus, qui note la remise lui-même) : le jeu dit
+-- « X reçoit le butin : [objet] ». Ce que le maître du butin ramasse pour lui-même suit par échange : pas une remise.
+Raid.Ecoute("CHAT_MSG_LOOT", function (message)
+	if type(message) ~= "string" or (issecretvalue and issecretvalue(message)) or not Opus.ButinGroupeLire then return end
+	local l = Opus.ButinGroupeLire(message)
+	if not l or l.quoi ~= "recoit" or not l.id or not l.nom then return end
+	local voulue, autre
+	for _, a in ipairs(Raid.ARemettre()) do
+		if a.id == l.id then
+			if a.attributaire == l.nom then voulue = voulue or a else autre = autre or a end
+		end
+	end
+	if voulue then
+		Remettre(voulue, l.nom, "maitre")
+	elseif autre and l.nom ~= Raid.MonNom() then
+		Remettre(autre, l.nom, "maitre")
+		Raid.Noter("K", { attribution = autre.evenementA, nature = "autre_destinataire", detail = l.nom })
+		Msg("|cffff5555écart|r : " .. autre.lien .. " était attribué à " .. autre.attributaire .. ", donné à " .. l.nom .. ". À corriger sur le site si c'était voulu.")
+	end
+end)
+
 ------------------------------------------------------------------------
 -- le temps d'échange
 ------------------------------------------------------------------------
