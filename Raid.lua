@@ -370,6 +370,28 @@ function Raid.FermerSoiree ()
 	if Opus.Rafraichir then Opus.Rafraichir() end
 end
 
+-- fermer la soirée se confirme, d'où qu'on la ferme (pupitre, onglet Raids) : un clic de travers ne doit pas l'arrêter
+-- en plein raid. /opus raid fermer, tapé exprès, ferme sans demander.
+StaticPopupDialogs = StaticPopupDialogs or {}
+StaticPopupDialogs.OPUS_FERMER_SOIREE = {
+	text = "Fermer la soirée de guilde ?\nLe butin ne suivra plus les règles d'Opus.%s",
+	button1 = YES or "Oui", button2 = NO or "Non",
+	OnAccept = function ()
+		Raid.FermerSoiree()
+		if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
+	end,
+	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+function Raid.DemanderFermeture ()
+	if not Raid.db.ouverte then Raid.Msg("aucune soirée ouverte.") return end
+	if not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
+	-- ce qui reste en plan : des objets attribués pas encore remis
+	local reste = Raid.ARemettre and #Raid.ARemettre() or 0
+	local avertir = reste > 0 and string.format("\n\n|cffff8800%d objet%s encore à remettre.|r", reste, reste > 1 and "s" or "") or ""
+	StaticPopup_Show("OPUS_FERMER_SOIREE", avertir)
+end
+
 Opus.Ecoute("GROUP_ROSTER_UPDATE", Verifier)
 
 -- L'ancien addon OpusRaid, s'il est encore activé : il mène le butin à sa façon (ses fenêtres, « [Opus Raid] », ses

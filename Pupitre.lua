@@ -17,14 +17,6 @@ local etaitOuverte = nil     -- la soirée au dernier passage (pour voir qu'elle
 
 local function Charte () return Opus.Volet and Opus.Volet.charte end
 
--- fermer la soirée se confirme : un clic de travers ne doit pas l'arrêter en plein raid
-StaticPopupDialogs = StaticPopupDialogs or {}
-StaticPopupDialogs.OPUS_FERMER_SOIREE = {
-	text = "Fermer la soirée de guilde ?\nLe butin ne suivra plus les règles d'Opus.",
-	button1 = YES or "Oui", button2 = NO or "Non",
-	OnAccept = function () Opus.Raid.FermerSoiree() if Opus.Pupitre then Opus.Pupitre.Rafraichir() end end,
-	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}
 local function Db () Opus.db.pupitre = Opus.db.pupitre or {} return Opus.db.pupitre end
 local function Gris (s) return Opus.Gris(s) end
 
@@ -245,7 +237,7 @@ local function Construire ()
 	end)
 	-- fermer la soirée : la croix rouge du jeu (l'appel « pas prêt »), sans rogner ses bords
 	f.fermerSoiree = Icone("Interface\\RaidFrame\\ReadyCheck-NotReady", "Fermer la soirée", "Le butin ne suit plus les règles d'Opus ; le rapport part au site par le bridge à la déconnexion.",
-		function () StaticPopup_Show("OPUS_FERMER_SOIREE") end)
+		function () Raid.DemanderFermeture() end)
 	f.fermerSoiree.image:SetTexCoord(0, 1, 0, 1)
 
 	Placer()
