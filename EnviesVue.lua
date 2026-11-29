@@ -170,7 +170,7 @@ end
 -- ouvre le formulaire ; avec un donjon déjà choisi (celui choisi pour « En ligne à ta portée », ou « Moi aussi » → autre créneau : suite)
 function Opus.EditerEnvie (cle, creneau, suite)
 	if not f then ConstruireFormulaire() end
-	saisie = { donjons = cle and { cle } or {}, pourquoi = {}, creneau = creneau or "maintenant", suite = suite or nil }
+	saisie = { donjons = cle and { cle } or {}, pourquoi = {}, creneau = creneau or "soir", suite = suite or nil }
 	saisie.duree = Opus.DureePourCreneau(saisie.creneau)
 	for _, c in pairs(f.pourquoi) do c:SetChecked(false) end
 	f.pl:SetChecked(false)

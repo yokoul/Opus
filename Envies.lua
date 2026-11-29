@@ -1,5 +1,5 @@
 -- Envies.lua : les envies de donjon. Un membre annonce qu'il veut faire un ou plusieurs donjons (pour des quêtes, des
--- objets, de l'expérience), quand il est disponible (maintenant, ce soir, ce week-end, ou une précision libre) et pour
+-- objets, de l'expérience), quand il est disponible (ce soir, ce week-end, ou une précision libre) et pour
 -- combien de temps l'envie reste affichée (3 jours par défaut). « Moi aussi » publie la même envie pour soi. Toute la
 -- guilde voit toutes les envies (un reroll peut être du bon niveau) ; une notification annonce les nouvelles, et prévient
 -- quand assez de monde est disponible maintenant pour former un groupe.
@@ -12,14 +12,16 @@ local DONJONS_MAX = 3
 local MAINTENANT = 2 * 3600        -- « maintenant » vaut deux heures
 local ENVIES_MAX = 60              -- envies renvoyées au plus pour une demande
 
-Opus.CRENEAUX = { { "maintenant", "Maintenant" }, { "soir", "Ce soir" }, { "weekend", "Ce week-end" }, { "autre", "Autre (préciser)" } }
+-- « maintenant » n'est plus proposé (l'expédition Raid-Helper, un quart d'heure plus tard, naissait close) ; on lit encore
+-- celles des versions d'avant
+Opus.CRENEAUX = { { "soir", "Ce soir" }, { "weekend", "Ce week-end" }, { "autre", "Autre (préciser)" } }
 Opus.DUREES_ENVIE = { { "soir", "Jusqu'à ce soir" }, { "24h", "24 heures" }, { "3j", "3 jours" }, { "7j", "7 jours" } }
 Opus.POURQUOI = { { "quetes", "Quêtes" }, { "objets", "Objets" }, { "xp", "Expérience" } }
 local BITS = { quetes = 1, objets = 2, xp = 4 }
 -- « PL accepté » : le groupe veut bien d'un grand (un 60…) pour le booster, quitte à perdre l'XP des monstres ; dans le
 -- même champ que les raisons, un bit que les versions d'avant ignorent
 local BIT_PL = 8
-local NOMS_CRENEAUX = {}
+local NOMS_CRENEAUX = { maintenant = "Maintenant" }
 for _, c in ipairs(Opus.CRENEAUX) do NOMS_CRENEAUX[c[1]] = c[2] end
 
 ------------------------------------------------------------------------
@@ -306,7 +308,7 @@ function Opus.PublierEnvie (x)
 	local e = {
 		id = Opus.NouvelId(), par = Opus.MonNom(), m = time(), fin = Opus.FinEnvie(x.duree),
 		donjons = {}, pourquoi = x.pourquoi or {},
-		creneau = x.creneau or "maintenant", precision = x.precision, note = x.note, roles = x.roles or Opus.MesRoles(), suite = x.suite,
+		creneau = x.creneau or "soir", precision = x.precision, note = x.note, roles = x.roles or Opus.MesRoles(), suite = x.suite,
 		pl = x.pl or nil,
 	}
 	for i = 1, math.min(#x.donjons, DONJONS_MAX) do e.donjons[i] = x.donjons[i] end

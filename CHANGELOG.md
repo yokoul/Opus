@@ -3,6 +3,14 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## À paraître
+
+### Donjons
+- Les envies de donjon ne proposent plus « Maintenant » : l'expédition Raid-Helper qui en naissait, un quart d'heure plus tard, avait déjà ses inscriptions closes. « Ce soir » devient le choix par défaut. Les envies « maintenant » des versions précédentes restent affichées.
+
+### English
+- Dungeon wishes no longer offer "Now": the Raid-Helper event it created, a quarter of an hour later, already had its sign-ups closed. "Tonight" is now the default. "Now" wishes from earlier versions are still shown.
+
 ## 0.33.0
 
 ### Raids : le volet du butin
