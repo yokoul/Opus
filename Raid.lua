@@ -374,7 +374,8 @@ end
 
 -- fermer la soirée se confirme, d'où qu'on la ferme (pupitre, onglet Raids) : un clic de travers ne doit pas l'arrêter
 -- en plein raid. /opus raid fermer, tapé exprès, ferme sans demander.
-StaticPopupDialogs = StaticPopupDialogs or {}
+-- (on ajoute une entrée à la table du jeu ; jamais « StaticPopupDialogs = … » : réécrire la variable du jeu la
+-- contamine, et Échap se fait alors bloquer SpellStopCasting en refermant les fenêtres)
 StaticPopupDialogs.OPUS_FERMER_SOIREE = {
 	text = "Fermer la soirée de guilde ?\nLe butin ne suivra plus les règles d'Opus.%s",
 	button1 = YES or "Oui", button2 = NO or "Non",
