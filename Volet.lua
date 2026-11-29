@@ -343,6 +343,12 @@ local Choisir
 
 -- Le volet ne s'ouvre jamais tout seul : un clic sur la languette ou sur l'objet de la banderole.
 function Volet.Ouvrir (ouvrir)
+	-- ouvert à la demande (pupitre, menu de la minimap) avant tout corps ou toute annonce : le volet n'existe pas encore
+	if not volet then
+		if ouvrir == false then return end
+		Volet.Creer()
+	end
+	if ouvrir ~= false then languette:Show() end
 	if ouvrir == nil then ouvrir = not volet:IsShown() or volet.sortant end
 	if ouvrir and InCombatLockdown() and not Reglages().epingle then Opus.Msg("le volet reste fermé en combat.") return end
 	volet.sortant = not ouvrir or nil
