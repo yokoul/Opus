@@ -593,6 +593,8 @@ Raid.Commande("regle", "regle [objet ou nom] [joueur|de|banque]", "les règles f
 		end
 		return
 	end
+	-- la liste se lit librement ; la modifier demande le même droit que gérer le butin
+	if not Raid.PeutGerer() then Msg("modifier les règles " .. Raid.QuiPeut() .. ".") return end
 	local k = tonumber(texte:match("^retirer%s+(%d+)$"))
 	if k then
 		if liste[k] then table.remove(liste, k) Msg("règle " .. k .. " retirée.") else Msg("pas de règle " .. k .. ".") end
