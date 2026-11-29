@@ -2,7 +2,7 @@
 local ADDON, Opus = ...
 _G.Opus = Opus
 Opus.version = "0.33.0"
-Opus.build = "0.33.0-10"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.build = "0.33.0-11"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
@@ -182,6 +182,26 @@ Opus.cadre:SetScript("OnEvent", function (_, evenement, ...)
 	for _, f in ipairs(abonnes[evenement] or {}) do f(...) end
 end)
 
+-- une action refusée par le jeu (le message « Opus a été bloqué… ») : le jeu ne dit pas laquelle. On la note, avec ce
+-- qui était ouvert, dans OpusDB.diagBloque (les 10 dernières), et on la dit une fois dans la discussion : /opus diagbloque
+local function Bloque (evenement, addon, fonction)
+	if addon ~= "Opus" then return end
+	local db = OpusDB
+	if not db then return end
+	db.diagBloque = db.diagBloque or {}
+	local ouvert = {}
+	for _, nom in ipairs({ "OpusFenetre", "OpusVolet", "OpusPupitre", "OpusRaidFiche" }) do
+		local f = _G[nom]
+		if f and f.IsShown and f:IsShown() then ouvert[#ouvert + 1] = nom end
+	end
+	table.insert(db.diagBloque, 1, { quand = time(), evenement = evenement, fonction = tostring(fonction), combat = InCombatLockdown() and true or nil,
+		ouvert = table.concat(ouvert, ","), version = Opus.build or Opus.version })
+	while #db.diagBloque > 10 do table.remove(db.diagBloque) end
+	if Opus.Msg then Opus.Msg("|cffff8800action refusée par le jeu : " .. tostring(fonction) .. "|r (notée pour le diagnostic, /opus diagbloque)") end
+end
+Opus.Ecoute("ADDON_ACTION_BLOCKED", function (...) Bloque("bloquée", ...) end)
+Opus.Ecoute("ADDON_ACTION_FORBIDDEN", function (...) Bloque("interdite", ...) end)
+
 Opus.Ecoute("ADDON_LOADED", function (nom)
 	if nom ~= ADDON then return end
 	OpusDB = OpusDB or {}
@@ -237,3 +257,12 @@ SlashCmdList["OPUS"] = function (texte)
 	Aide()
 end
 Opus.Commande("aide", "aide", "cette liste", Aide)
+
+Opus.Commande("diagbloque", "diagbloque", "les dernières actions d'Opus refusées par le jeu (le message « Opus a été bloqué… »)", function ()
+	local liste = OpusDB and OpusDB.diagBloque or {}
+	if #liste == 0 then Opus.Msg("aucune action refusée notée.") return end
+	for _, b in ipairs(liste) do
+		Opus.Msg(("%s · %s · %s%s · ouvert : %s · %s"):format(date("%d/%m %H:%M", b.quand), b.evenement, b.fonction,
+			b.combat and " (en combat)" or "", b.ouvert ~= "" and b.ouvert or "rien", b.version or "?"))
+	end
+end)
