@@ -325,7 +325,7 @@ function Pupitre.Rafraichir ()
 	-- rien en cours, soirée ouverte : les durées qui comptent, celles du maître du butin
 	local ref = Raid.ParLeMaitre and Raid.ParLeMaitre()
 	local durees = string.format("Objection %s · vote %s · SK %s", Raid.TexteDuree(Raid.Duree("objection")), Raid.TexteDuree(Raid.Duree("vote")),
-		Raid.TexteDuree(Raid.Duree("sk"))) .. (ref and (Raid.ref and Raid.ref.ml == ref and (" · réglages de " .. ref) or (" · " .. ref .. " sans Opus ?")) or "")
+		Raid.TexteDuree(Raid.Duree("sk"))) .. (ref and (Raid.ref and Raid.ref.ml == ref and (" · réglages " .. Raid.De(ref)) or (" · " .. ref .. " sans Opus ?")) or "")
 	local vide = o and durees or (evts > 0 and string.format("Rapport : %d événements à rendre", evts)) or nil
 	f.tour:SetText(#quoi > 0 and table.concat(quoi, Gris(" · ")) or (vide and Gris(vide) or ""))
 

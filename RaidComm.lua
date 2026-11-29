@@ -78,7 +78,7 @@ function Raid.DemanderAuMaitre (quoi, ml)
 	C_Timer.After(6, function ()
 		if attenteDe ~= jeton then return end
 		attenteDe = nil
-		Msg("|cffff5555pas de réponse de " .. ml .. "|r : il n'a peut-être pas Opus, ou une version sans soirée partagée. Il peut ouvrir la soirée lui-même.")
+		Msg("|cffff5555pas de réponse " .. Raid.De(ml) .. "|r : il n'a peut-être pas Opus, ou une version sans soirée partagée. Il peut ouvrir la soirée lui-même.")
 	end)
 	return true
 end

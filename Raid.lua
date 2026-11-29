@@ -248,6 +248,13 @@ function Raid.MaitreButin ()
 	return m and m.nom or Raid.Court(nom)
 end
 
+-- « de Rad », « d'Illustre » : la préposition devant un nom
+function Raid.De (nom)
+	nom = tostring(nom or "")
+	local initiale = nom:match("^[AEIOUYaeiouy]") or nom:match("^\195[\128-\134\136-\143]")   -- À à Ï, sans Ç
+	return (initiale and "d'" or "de ") .. nom
+end
+
 -- La soirée telle que le maître du butin la diffuse (RaidComm.lua, message G) : c'est la sienne qui mène le butin, avec
 -- ses durées et son seuil. { ml, ouverte, debut, par, objection, vote, sk, seuil } ; nil chez lui, ou sans maître du
 -- butin qui ait Opus.
@@ -407,7 +414,7 @@ function Raid.FermerSoiree (pour)
 	if ml then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("fermer", ml) or false end
 	Raid.db.ouverte = nil
 	if Raid.Deposer then Raid.Deposer() end
-	Raid.Msg("soirée de guilde fermée" .. (pour and (" à la demande de " .. pour) or "") .. ". Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
+	Raid.Msg("soirée de guilde fermée" .. (pour and (" à la demande " .. Raid.De(pour)) or "") .. ". Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
 	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end
 	if Opus.Rafraichir then Opus.Rafraichir() end
 	return true
