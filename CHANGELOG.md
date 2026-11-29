@@ -9,11 +9,15 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 - Les envies de donjon ne proposent plus « Maintenant » : l'expédition Raid-Helper qui en naissait, un quart d'heure plus tard, avait déjà ses inscriptions closes. « Ce soir » devient le choix par défaut. Les envies « maintenant » des versions précédentes restent affichées.
 
 ### Raids
+- Le pupitre de la soirée, pour qui mène le butin : un petit cadre déplaçable, repliable en une ligne, qui dit l'état de la soirée (ouverte depuis combien de temps, suspendue et pourquoi), la part de la guilde, le maître du butin, l'instantané chargé (et s'il en arrive un plus neuf par le bridge), le tour en cours avec son compte à rebours, ce qui reste à trancher ou à remettre. Il ouvre et ferme la soirée, ouvre le volet, importe l'instantané du bridge, exporte le rapport. Il s'ouvre de lui-même quand un raid de guilde se forme sans soirée ouverte (la soirée reste à ouvrir d'un clic), et quand elle se ferme avec un rapport à rendre. Clic droit sur le bouton de la minimap, ou /opus pupitre.
+- Clic droit sur le bouton de la minimap : un menu (ouvrir Opus, le tableau de la guilde, et pour qui gère le butin, le pupitre et le volet).
 - On parle désormais de « raid » et non plus de « palier » : une liste de souhaits par raid, comme sur le site.
 - Les règles fixes (/opus raid regle) ne s'ajoutent et ne se retirent plus qu'avec le droit de gérer le butin (/opus raid droits) ; la liste reste lisible par tous.
 
 ### English
 - Dungeon wishes no longer offer "Now": the Raid-Helper event it created, a quarter of an hour later, already had its sign-ups closed. "Tonight" is now the default. "Now" wishes from earlier versions are still shown.
+- The raid night console, for whoever runs the loot: a small movable panel that collapses to one line, showing the night's state (open for how long, suspended and why), the guild share, the master looter, the loaded snapshot (and whether a newer one came through the bridge), the current round with its countdown, and what is left to decide or hand over. It opens and closes the night, opens the side panel, imports the bridge snapshot and exports the report. It shows up by itself when a guild raid forms with no night open (opening still takes a click), and when the night closes with a report to send. Right-click the minimap button, or /opus pupitre.
+- Right-clicking the minimap button opens a menu (open Opus, the guild board, and for loot managers, the console and the side panel).
 - "Tier" (palier) is now called "raid": one wish list per raid, as on the website.
 - Fixed loot rules (/opus raid regle) can only be added or removed with the right to manage loot (/opus raid droits); anyone can still list them.
 

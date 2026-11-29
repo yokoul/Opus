@@ -175,6 +175,10 @@ local function Cadre (parent, icone, taille)
 	return c
 end
 
+-- la charte, pour les autres cadres du butin (Pupitre.lua)
+Volet.charte = { C = C, Texte = Texte, Aplat = Aplat, Image = Image, NeufParts = NeufParts, BoutonPrincipal = BoutonPrincipal,
+	BoutonSecond = BoutonSecond, Etiquette = Etiquette, MEDIA = MEDIA }
+
 -- couleurs de classe et de qualité du jeu
 local function Classe (nom, classe)
 	local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[classe]

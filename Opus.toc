@@ -60,3 +60,4 @@ ReglagesButin.lua
 PageReglages.lua
 Minimap.lua
 Volet.lua
+Pupitre.lua

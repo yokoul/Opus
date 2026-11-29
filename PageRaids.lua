@@ -289,6 +289,7 @@ local function InstantaneDuFlux ()
 	end
 	return nil
 end
+Raid.InstantaneDuFlux = InstantaneDuFlux
 
 local function Chrono (a)
 	local reste = math.max(0, math.floor((a.fin or 0) - GetTime()))

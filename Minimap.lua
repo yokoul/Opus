@@ -1,6 +1,6 @@
 -- Minimap.lua : le bouton sur le bord de la minimap, et l'entrée dans le compartiment d'addons (la liste sous la
--- minimap) ; tous deux ouvrent la fenêtre, comme /opus. Clic gauche : ouvrir ou fermer ; clic droit : le journal ;
--- glisser : le déplacer autour de la minimap. /opus minimap le cache ou le remet.
+-- minimap) ; tous deux ouvrent la fenêtre, comme /opus. Clic gauche : ouvrir ou fermer ; clic droit : un menu (le
+-- tableau de la guilde, le pupitre de la soirée, le volet du butin) ; glisser : le déplacer autour de la minimap. /opus minimap le cache ou le remet.
 local _, Opus = ...
 
 local bouton
@@ -46,20 +46,38 @@ local function Bulle (self, ancre)
 	end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddDoubleLine("Clic gauche", "Ouvrir", NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 1, 1, 1)
-	GameTooltip:AddDoubleLine("Clic droit", "Tableau de la guilde", NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 1, 1, 1)
+	GameTooltip:AddDoubleLine("Clic droit", "Menu", NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 1, 1, 1)
 	if self == bouton then
 		GameTooltip:AddDoubleLine("Glisser", "Déplacer", NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 1, 1, 1)
 	end
 	GameTooltip:Show()
 end
 
-local function Clic (bouton_souris)
-	if bouton_souris == "RightButton" then
-		Opus.DemanderJournal()
-		Opus.OuvrirGuilde("voies")
-	else
-		Opus.Fenetre()
-	end
+local function Journal ()
+	Opus.DemanderJournal()
+	Opus.OuvrirGuilde("voies")
+end
+
+-- le menu du clic droit ; sans le menu moderne du jeu, le clic droit garde son ancien rôle (le tableau de la guilde)
+local function Menu (proprio)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then Journal() return end
+	MenuUtil.CreateContextMenu(proprio, function (_, racine)
+		racine:CreateTitle("Opus")
+		racine:CreateButton("Ouvrir Opus", function () Opus.Fenetre(true) end)
+		racine:CreateButton("Tableau de la guilde", Journal)
+		local Raid = Opus.Raid
+		if Raid and Raid.PeutGerer and Raid.PeutGerer() and Opus.Pupitre then
+			racine:CreateDivider()
+			racine:CreateTitle("Raid")
+			racine:CreateButton("Pupitre de la soirée", function () Opus.Pupitre.Basculer() end)
+			if Opus.Volet and Opus.Volet.Ouvrir then racine:CreateButton("Volet du butin", function () Opus.Volet.Ouvrir(true) end) end
+		end
+	end)
+end
+
+local function Clic (bouton_souris, proprio)
+	if bouton_souris == "RightButton" then Menu(proprio or bouton or UIParent)
+	else Opus.Fenetre() end
 end
 
 local function Creer ()
@@ -86,7 +104,7 @@ local function Creer ()
 
 	bouton:SetScript("OnMouseDown", function (self) self.icone:SetPoint("CENTER", 1, -1) end)
 	bouton:SetScript("OnMouseUp", function (self) self.icone:SetPoint("CENTER", 0, 0) end)
-	bouton:SetScript("OnClick", function (self, b) if not self.glisse then Clic(b) end end)
+	bouton:SetScript("OnClick", function (self, b) if not self.glisse then GameTooltip:Hide() Clic(b, self) end end)
 	bouton:SetScript("OnDragStart", function (self)
 		self.glisse = true
 		GameTooltip:Hide()
@@ -111,7 +129,7 @@ end
 Opus.Ecoute("PLAYER_ENTERING_WORLD", function () if Opus.db then Creer() end end)
 
 -- le compartiment d'addons (## AddonCompartmentFunc dans le .toc) : des fonctions globales
-function Opus_Compartiment (_, bouton_souris) Clic(bouton_souris) end
+function Opus_Compartiment (_, bouton_souris, cadre) Clic(bouton_souris, cadre or bouton or UIParent) end
 function Opus_CompartimentSurvol (_, cadre) Bulle(cadre, "ANCHOR_LEFT") end
 function Opus_CompartimentSortie () GameTooltip:Hide() end
 
