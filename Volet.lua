@@ -357,7 +357,8 @@ function Volet.Ouvrir (ouvrir)
 		Glisser(volet, true, LARGEUR)
 		if banderole:IsShown() then Glisser(banderole, false, LARGEUR_B) end
 	else
-		Glisser(volet, false, LARGEUR, function () volet.sortant = nil Choisir() end)
+		-- refermé : la languette s'en va s'il n'y a pas de butin (ouvert à la demande, hors raid)
+		Glisser(volet, false, LARGEUR, function () volet.sortant = nil Choisir() if not Reglages().ancien then Volet.Synchroniser() end end)
 		-- la fiche de décision collée au volet part avec lui
 		local fiche = _G.OpusRaidFiche
 		if fiche and fiche:IsShown() and fiche.opusVolet then fiche:Hide() end
@@ -1465,7 +1466,9 @@ function Volet.Synchroniser ()
 	if voulue then
 		Volet.Creer()
 		if not languette:IsShown() then languette:Show() end
-	elseif languette and languette:IsShown() and not Reglages().demo then
+	-- sans butin, la languette s'en va, sauf si le volet est ouvert (à la demande : pupitre, minimap) ; elle partira
+	-- quand on le refermera
+	elseif languette and languette:IsShown() and not Reglages().demo and not (volet:IsShown() and not volet.sortant) then
 		languette:Hide() volet:Hide() banderole:Hide()
 	end
 	PoserLanguette()
