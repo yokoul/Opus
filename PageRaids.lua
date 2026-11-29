@@ -342,10 +342,11 @@ local function RafraichirSoir (cadre)
 	cadre.soiree:SetText(EtatSoiree())
 	cadre.ouvrir:SetShown(not o)
 	cadre.fermer:SetShown(o ~= nil)
-	cadre.ouvrir:SetEnabled(gere and IsInGroup())
-	cadre.ouvrir.raison = not gere and ("Ouvrir la soirée " .. Raid.QuiPeut() .. ".") or "Une soirée de guilde s'ouvre en raid (ou en groupe, pour l'essai en donjon)."
-	cadre.fermer:SetEnabled(gere)
-	cadre.fermer.raison = "Fermer la soirée " .. Raid.QuiPeut() .. "."
+	local mene = Raid.PeutMenerSoiree()
+	cadre.ouvrir:SetEnabled(mene and IsInGroup())
+	cadre.ouvrir.raison = not mene and ("Ouvrir la soirée : " .. Raid.QUI_MENE .. ".") or "Une soirée de guilde s'ouvre en raid (ou en groupe, pour l'essai en donjon)."
+	cadre.fermer:SetEnabled(mene)
+	cadre.fermer.raison = "Fermer la soirée : " .. Raid.QUI_MENE .. "."
 	local aRemettre = #Raid.ARemettre()
 	cadre.butin:SetEnabled(gere)
 	cadre.butin.raison = "La fenêtre du butin " .. Raid.QuiPeut() .. "."
@@ -461,7 +462,7 @@ local function ConstruireSoir (cadre, largeur)
 	cadre.soiree = cadre.bandeau:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	cadre.soiree:SetPoint("LEFT", 28, 0) cadre.soiree:SetWidth(largeur - 360) cadre.soiree:SetJustifyH("LEFT") cadre.soiree:SetWordWrap(false)
 	cadre.ouvrir = Raid.Bouton(cadre.bandeau, "Ouvrir la soirée", 120, function () Raid.OuvrirSoiree() end, "prim")
-	Bulle(cadre.ouvrir, "Ouvrir la soirée de guilde", function () return string.format("En raid, par le maître du butin ou un officier, si %d %% du raid est de la guilde. Sans soirée ouverte, l'addon ne touche pas au butin.", Raid.Seuil() * 100) end)
+	Bulle(cadre.ouvrir, "Ouvrir la soirée de guilde", function () return string.format("En raid, par un officier de la guilde, le chef du raid ou le maître du butin, si %d %% du raid est de la guilde. Sans soirée ouverte, l'addon ne touche pas au butin.", Raid.Seuil() * 100) end)
 	cadre.fermer = Raid.Bouton(cadre.bandeau, "Fermer la soirée", 120, function () Raid.FermerSoiree() end, "sec")
 	Bulle(cadre.fermer, "Fermer la soirée", "Le rapport part au site par le bridge à la déconnexion.")
 	cadre.butin = Raid.Bouton(cadre.bandeau, "Fenêtre du butin", 120, function () Raid.MontrerButin() end, "sec")

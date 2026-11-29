@@ -66,7 +66,7 @@ local function Menu (proprio)
 		racine:CreateButton("Ouvrir Opus", function () Opus.Fenetre(true) end)
 		racine:CreateButton("Tableau de la guilde", Journal)
 		local Raid = Opus.Raid
-		if Raid and Raid.PeutGerer and Raid.PeutGerer() and Opus.Pupitre then
+		if Raid and Raid.PeutGerer and (Raid.PeutGerer() or Raid.PeutMenerSoiree()) and Opus.Pupitre then
 			racine:CreateDivider()
 			racine:CreateTitle("Raid")
 			racine:CreateButton("Pupitre de la soirée", function () Opus.Pupitre.Basculer() end)

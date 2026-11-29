@@ -10,12 +10,21 @@ local Raid = Opus.Raid
 local Pupitre = {}
 Opus.Pupitre = Pupitre
 
-local LARGEUR, HAUT, HAUT_REPLIE = 252, 150, 30
+local LARGEUR, HAUT, HAUT_REPLIE = 252, 146, 30
 local f
 local propose = false        -- la soirée a déjà été proposée pour ce groupe
 local etaitOuverte = nil     -- la soirée au dernier passage (pour voir qu'elle vient de se fermer)
 
 local function Charte () return Opus.Volet and Opus.Volet.charte end
+
+-- fermer la soirée se confirme : un clic de travers ne doit pas l'arrêter en plein raid
+StaticPopupDialogs = StaticPopupDialogs or {}
+StaticPopupDialogs.OPUS_FERMER_SOIREE = {
+	text = "Fermer la soirée de guilde ?\nLe butin ne suivra plus les règles d'Opus.",
+	button1 = YES or "Oui", button2 = NO or "Non",
+	OnAccept = function () Opus.Raid.FermerSoiree() if Opus.Pupitre then Opus.Pupitre.Rafraichir() end end,
+	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
 local function Db () Opus.db.pupitre = Opus.db.pupitre or {} return Opus.db.pupitre end
 local function Gris (s) return Opus.Gris(s) end
 
@@ -133,37 +142,52 @@ local function Construire ()
 	f.instantane = Ligne(-70)
 	f.tour = Ligne(-88)
 
-	-- les gestes : une action principale (ouvrir la soirée), les autres en mots soulignés
+	-- les gestes : une seule action en toutes lettres (ouvrir la soirée), les autres en icônes cerclées de fer, à droite
 	f.ouvrir = ch.BoutonPrincipal(f, "Ouvrir la soirée", function () Raid.OuvrirSoiree() Pupitre.Rafraichir() end)
 	f.ouvrir:SetPoint("BOTTOMLEFT", 14, 12)
-	f.fermerSoiree = ch.BoutonSecond(f, "Fermer", function () Raid.FermerSoiree() Pupitre.Rafraichir() end)
-	f.volet = ch.BoutonSecond(f, "Volet", function ()
-		if OpusDB and OpusDB.volet and OpusDB.volet.ancien then Raid.MontrerButin() else Opus.Volet.Ouvrir(true) end
-	end)
-	f.bridge = ch.BoutonSecond(f, "Instantané", function ()
-		local texte = Raid.InstantaneDuFlux and Raid.InstantaneDuFlux()
-		if texte and Raid.ImporterInstantane(texte) then Opus.Rafraichir() end
-		Pupitre.Rafraichir()
-	end)
-	f.rapport = ch.BoutonSecond(f, "Rapport", function () Raid.Exporter() end)
-	local bulles = {
-		[f.fermerSoiree] = "Fermer la soirée : le rapport part au site par le bridge à la déconnexion.",
-		[f.volet] = "Le volet du butin : les objets, les tours, ce qu'il reste à faire.",
-		[f.bridge] = "Importer l'instantané apporté par le bridge (les listes validées du site).",
-		[f.rapport] = "Exporter le rapport de la soirée, à coller sur le site sans bridge.",
-	}
-	for b, texte in pairs(bulles) do
-		local entree, sortie = b:GetScript("OnEnter"), b:GetScript("OnLeave")
-		b:SetScript("OnEnter", function (self) entree(self) GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(texte, 1, 1, 1, 1, true) GameTooltip:Show() end)
-		b:SetScript("OnLeave", function (self) sortie(self) GameTooltip:Hide() end)
-	end
 	f.ouvrir:SetScript("OnEnter", function (self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Ouvrir la soirée de guilde", 1, 1, 1)
 		GameTooltip:AddLine(string.format("Le butin suit les règles d'Opus tant que %d %% du groupe est de la guilde.", Raid.Seuil() * 100), nil, nil, nil, true)
+		if not self:IsEnabled() then GameTooltip:AddLine(Raid.PeutMenerSoiree() and "Une soirée s'ouvre en groupe ou en raid." or ("Ouvrir la soirée : " .. Raid.QUI_MENE .. "."), 1, 0.82, 0, true) end
 		GameTooltip:Show()
 	end)
 	f.ouvrir:SetScript("OnLeave", GameTooltip_Hide)
+	f.ouvrir:SetMotionScriptsWhileDisabled(true)
+
+	local function Icone (icone, titre, texte, clic)
+		local b = CreateFrame("Button", nil, f)
+		b:SetSize(26, 26)
+		b.image = b:CreateTexture(nil, "ARTWORK")
+		b.image:SetPoint("TOPLEFT", 4, -4) b.image:SetPoint("BOTTOMRIGHT", -4, 4)
+		b.image:SetTexture(icone) b.image:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		b.cadre = ch.Image(b, "CadreFer.tga", 26, 26, "OVERLAY") b.cadre:SetPoint("CENTER")
+		b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		b:GetHighlightTexture():SetPoint("TOPLEFT", 4, -4) b:GetHighlightTexture():SetPoint("BOTTOMRIGHT", -4, 4)
+		b:SetMotionScriptsWhileDisabled(true)
+		b:SetScript("OnEnter", function (self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(titre, 1, 1, 1)
+			GameTooltip:AddLine(texte, nil, nil, nil, true)
+			if not self:IsEnabled() and self.raison then GameTooltip:AddLine(self.raison, 1, 0.82, 0, true) end
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", GameTooltip_Hide)
+		b:SetScript("OnClick", clic)
+		return b
+	end
+	f.rapport = Icone("Interface\\Icons\\INV_Scroll_03", "Exporter le rapport", "Le rapport de la soirée, à coller sur le site quand le bridge ne tourne pas.",
+		function () Raid.Exporter() end)
+	f.bridge = Icone("Interface\\Icons\\INV_Letter_15", "Importer l'instantané", "Les listes validées du site, apportées par le bridge.", function ()
+		local texte = Raid.InstantaneDuFlux and Raid.InstantaneDuFlux()
+		if texte and Raid.ImporterInstantane(texte) then Opus.Rafraichir() end
+		Pupitre.Rafraichir()
+	end)
+	f.volet = Icone("Interface\\Icons\\INV_Misc_Book_09", "Le volet du butin", "Les objets, les tours en cours, ce qu'il reste à faire.", function ()
+		if OpusDB and OpusDB.volet and OpusDB.volet.ancien then Raid.MontrerButin() else Opus.Volet.Ouvrir(true) end
+	end)
+	f.fermerSoiree = Icone("Interface\\Icons\\Spell_Holy_RemoveCurse", "Fermer la soirée", "Le butin ne suit plus les règles d'Opus ; le rapport part au site par le bridge à la déconnexion.",
+		function () StaticPopup_Show("OPUS_FERMER_SOIREE") end)
 
 	Placer()
 	Pupitre.cadre = f
@@ -217,7 +241,7 @@ function Pupitre.Rafraichir ()
 		f.instantane:SetText("Instantané : " .. (i.tier ~= "" and i.tier or "?") .. Gris(" · " .. date("%d/%m", i.importe or i.date))
 			.. (neuf and Opus.Vert(" · nouveau au bridge") or ""))
 	else
-		f.instantane:SetText(Opus.Rouge("Aucun instantané") .. (neuf and Opus.Vert(" · au bridge") or Gris(" · sans listes : Suicide King")))
+		f.instantane:SetText(Opus.Rouge("Aucun instantané") .. (neuf and Opus.Vert(" · au bridge") or Gris(" · Suicide King")))
 	end
 
 	-- ce qui est en cours
@@ -230,19 +254,22 @@ function Pupitre.Rafraichir ()
 	local vide = o and "Aucun objet en cours" or (evts > 0 and string.format("Rapport : %d événements à rendre", evts)) or nil
 	f.tour:SetText(#quoi > 0 and table.concat(quoi, Gris(" · ")) or (vide and Gris(vide) or ""))
 
-	-- les gestes : ouvrir quand c'est possible, sinon fermer ; le reste selon l'état
-	local gere = Raid.PeutGerer()
+	-- les gestes : ouvrir quand c'est possible ; les icônes à droite, fermer la soirée en premier quand elle est ouverte
+	local mene = Raid.PeutMenerSoiree()
 	f.ouvrir:SetShown(not o)
-	Activer(f.ouvrir, gere and IsInGroup())
+	Activer(f.ouvrir, mene and IsInGroup())
 	f.fermerSoiree:SetShown(o ~= nil)
-	Activer(f.fermerSoiree, gere)
-	Activer(f.bridge, gere and neuf)
+	Activer(f.fermerSoiree, mene)
+	f.fermerSoiree.raison = "Fermer la soirée : " .. Raid.QUI_MENE .. "."
+	Activer(f.bridge, Raid.PeutGerer() and neuf)
+	f.bridge.raison = neuf and ("L'import " .. Raid.QuiPeut() .. ".") or "Rien de plus neuf au bridge."
 	Activer(f.rapport, evts > 0)
-	local precedent = o and nil or f.ouvrir
-	for _, b in ipairs({ f.fermerSoiree, f.volet, f.bridge, f.rapport }) do
+	f.rapport.raison = "Rien à exporter : aucun événement noté ce soir."
+	local precedent
+	for _, b in ipairs({ f.rapport, f.bridge, f.volet, f.fermerSoiree }) do
 		if b:IsShown() then
 			b:ClearAllPoints()
-			if precedent then b:SetPoint("LEFT", precedent, "RIGHT", 12, 0) else b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 12) end
+			if precedent then b:SetPoint("RIGHT", precedent, "LEFT", -4, 0) else b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14) end
 			precedent = b
 		end
 	end
@@ -266,7 +293,7 @@ local function Surveiller ()
 	if not Raid.db or not Raid.PeutGerer then return end
 	local o = Raid.db.ouverte
 	-- un raid (pas un groupe de donjon) assez de la guilde, sans soirée : on la propose, une fois par groupe
-	if not o and not propose and IsInRaid() and Raid.PeutGerer() then
+	if not o and not propose and IsInRaid() and Raid.PeutMenerSoiree() then
 		local part = Raid.PartGuilde()
 		if part and part >= Raid.Seuil() then
 			propose = true

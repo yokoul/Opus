@@ -252,6 +252,17 @@ function Raid.PeutGerer ()
 	return false
 end
 
+-- Ouvrir et fermer la soirée : un officier de la guilde, le chef du raid, ou le maître du butin qu'il a désigné (la
+-- soirée vit sur chaque poste, et c'est la sienne qui mène le butin). Pas les assistants : bien des raids font tout le
+-- monde assistant. « tous » (/opus raid droits tous on) pour les essais.
+function Raid.PeutMenerSoiree ()
+	local d = Raid.db and Raid.db.droits or {}
+	if d.tous then return true end
+	if Raid.EstOfficier() or Raid.EstMaitreButin() then return true end
+	return IsInGroup() and UnitIsGroupLeader("player") and true or false
+end
+Raid.QUI_MENE = "réservé aux officiers de la guilde, au chef du raid et au maître du butin"
+
 -- le message de refus : qui peut, d'après les réglages
 function Raid.QuiPeut ()
 	local d, qui = Raid.db and Raid.db.droits or {}, {}
@@ -335,7 +346,7 @@ Raid.VerifierSoiree = Verifier
 -- Ouvre la soirée de guilde : en raid (ou en groupe, pour essayer), avec le droit de gérer le butin, et un raid assez
 -- de la guilde.
 function Raid.OuvrirSoiree ()
-	if not Raid.PeutGerer() then Raid.Msg("ouvrir la soirée " .. Raid.QuiPeut() .. ".") return false end
+	if not Raid.PeutMenerSoiree() then Raid.Msg("ouvrir la soirée : " .. Raid.QUI_MENE .. ".") return false end
 	if not IsInRaid() and not IsInGroup() then Raid.Msg("une soirée de guilde s'ouvre en raid.") return false end
 	local part, guilde, taille = Raid.PartGuilde()
 	if not part or part < Seuil() then
@@ -352,7 +363,7 @@ end
 
 function Raid.FermerSoiree ()
 	if not Raid.db.ouverte then Raid.Msg("aucune soirée ouverte.") return end
-	if not Raid.PeutGerer() then Raid.Msg("fermer la soirée " .. Raid.QuiPeut() .. ".") return end
+	if not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
 	Raid.db.ouverte = nil
 	if Raid.Deposer then Raid.Deposer() end
 	Raid.Msg("soirée de guilde fermée. Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
