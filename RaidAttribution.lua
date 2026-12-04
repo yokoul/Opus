@@ -318,6 +318,7 @@ function Raid.Lancer (o)
 end
 
 local function Objecter (a, nom, motif)
+	if nom == a.propose then return end         -- on n'objecte pas à sa propre proposition : « je le laisse »
 	a.objecteurs[#a.objecteurs + 1] = nom
 	motif = strtrim((motif or ""):gsub("[;~]", " ")):sub(1, 80)
 	a.motif = motif ~= "" and motif or nil
@@ -336,6 +337,17 @@ local function Objecter (a, nom, motif)
 	a.choix = {}
 	local r = Raid.Proposer(a.id, presents)
 	for _, c in ipairs(r and r.candidats or {}) do a.choix[#a.choix + 1] = c.nom end
+	-- Un seul candidat présent : un vote n'aurait qu'un choix. L'objection dit autre chose (il a déjà beaucoup reçu ce
+	-- soir, le reroll d'untel en ferait meilleur usage…) : aux officiers de décider, à lui, à un autre présent, en
+	-- Suicide King ou au désenchantement, avec un motif.
+	if #a.choix <= 1 then
+		a.etat, a.fin, a.sansVote = "trancher", nil, true
+		Raid.DiffuserAttribution(a)
+		Raid.Annoncer(string.format("#%d objection de %s%s : un seul candidat présent, les officiers décident.", a.n, nom, a.motif and (" (« " .. a.motif .. " »)") or ""))
+		Rafraichir()
+		if Raid.OuvrirDecision then Raid.OuvrirDecision(a) end
+		return
+	end
 	local vote = Raid.Duree("vote")
 	a.etat, a.fin, a.votes, a.duree = "vote", GetTime() + vote, {}, vote
 	Diffuser("V", a.n, vote, a.quorum, a.nElecteurs, nom, table.concat(a.choix, ","), a.motif or "")

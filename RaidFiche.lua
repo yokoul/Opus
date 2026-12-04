@@ -196,8 +196,15 @@ local function Construire ()
 	f.sk:SetPoint("TOPLEFT", 0, 0)
 	f.de = Opus.Bouton(f.bas, "Désenchantement", 130, function () f.choix = { voie = "de" } Raid.RafraichirFiche() end, true)
 	f.de:SetPoint("LEFT", f.sk, "RIGHT", 6, 0)
+	-- un présent qui ne l'a pas en liste (le reroll d'untel, une seconde spé) : le menu des présents
+	f.autre = Opus.Bouton(f.bas, "Un autre présent…", 150, function (self)
+		if not (Opus.Volet and Opus.Volet.MenuDonner) then Msg("menu indisponible : /opus raid trancher.") return end
+		Opus.Volet.MenuDonner(self, nil, function (nom) f.choix = { nom = nom, voie = "wish", autre = true } Raid.RafraichirFiche() end)
+	end, true)
+	f.autre:SetPoint("LEFT", f.de, "RIGHT", 6, 0)
+	Opus.Bulle(f.autre, "Un autre présent", "Donner l'objet à un présent qui ne l'a pas en liste, pour mieux partager le butin de la soirée (un reroll, une seconde spécialisation). Motif obligatoire, annoncé au raid et noté au rapport.")
 	f.choisi = f.bas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	f.choisi:SetPoint("LEFT", f.de, "RIGHT", 12, 0) f.choisi:SetPoint("RIGHT", f.bas, "RIGHT") f.choisi:SetJustifyH("LEFT")
+	f.choisi:SetPoint("LEFT", f.autre, "RIGHT", 12, 0) f.choisi:SetPoint("RIGHT", f.bas, "RIGHT") f.choisi:SetJustifyH("LEFT")
 	local precedent
 	f.motifs, f.lignes = {}, lignes
 	for k, m in ipairs(MOTIFS) do
@@ -246,7 +253,7 @@ local function Etat (a, r)
 	if objection then
 		texte = texte .. "|cffff8040objection de " .. table.concat(a.objecteurs, ", ") .. (a.motif and (" (« " .. a.motif .. " »)") or "") .. "|r · "
 	end
-	if a.etat == "trancher" then return texte .. "|cffffd100égalité : aux officiers de trancher|r" end
+	if a.etat == "trancher" then return texte .. (a.sansVote and "|cffffd100un seul candidat présent : aux officiers de décider|r" or "|cffffd100égalité : aux officiers de trancher|r") end
 	if a.etat == "delai" or a.etat == "vote" then return texte .. (Raid.EtatAttribution(a):gsub("^#%d+ ", ""):gsub("^.- — ", "")) end
 	return (Raid.EtatAttribution(a):gsub("^#%d+ ", ""))
 end
@@ -392,7 +399,7 @@ function Raid.RafraichirFiche ()
 		f.bas:ClearAllPoints() f.bas:SetPoint("TOPLEFT", 12, -y)
 		local c = f.choix
 		f.choisi:SetText(not c and Opus.Gris("clic sur un nom pour choisir")
-			or c.voie == "sk" and "» Suicide King" or c.voie == "de" and "» Désenchantement" or ("» " .. c.nom))
+			or c.voie == "sk" and "» Suicide King" or c.voie == "de" and "» Désenchantement" or ("» " .. c.nom .. (c.autre and Opus.Gris(" (hors liste)") or "")))
 		y = y + 88
 	elseif f.annoncer:IsShown() then
 		f.annoncer:ClearAllPoints() f.annoncer:SetPoint("TOPRIGHT", -12, -y)

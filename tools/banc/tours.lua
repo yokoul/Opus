@@ -86,6 +86,7 @@ local function Instantane ()
 	for k, r in ipairs(ROSTER) do i.joueurs[r[1]] = { perdues = 0, dernier = 0, gain = 0 } i.sk[k] = r[1] end
 	i.souhaits[100] = { { nom = "Seliane Dor", rang = 1 }, { nom = "Brannok Fer", rang = 2 }, { nom = "Vorthas Nuit", rang = 3 } }
 	i.souhaits[200] = { { nom = "Seliane Dor", rang = 1 }, { nom = "Brannok Fer", rang = 2 }, { nom = "Vorthas Nuit", rang = 3 }, { nom = "Mira Lune", rang = 4 }, { nom = "Tobin Gris", rang = 5 }, { nom = "Absente Loin", rang = 1 } }
+	i.souhaits[300] = { { nom = "Seliane Dor", rang = 1 } }
 	i.joueurs["Absente Loin"] = { perdues = 0, dernier = 0, gain = 0 }
 	return i
 end
@@ -183,6 +184,17 @@ local finie = connue.finie
 Avec("Seliane Dor", function (R) R.DemanderEtat() end) Livrer() Avancer(20)
 Verifie("résultat déjà connu : inchangé", connue.finie == finie and connue.avant ~= "attribue")
 
+print("7b. objection alors qu'un seul candidat est présent : pas de vote, les officiers décident, à un autre présent")
+local a3 = Avec(ML, function (R) return R.Lancer({ id = 300, lien = R.LienDe(300) }) end) Livrer()
+Avec("Seliane Dor", function (R) R.Repondre("O", a3.n, "") end) Livrer()
+Verifie("la proposée n'objecte pas à elle-même", a3.etat == "delai")
+Avec("Tobin Gris", function (R) R.Repondre("O", a3.n, "elle a déjà beaucoup reçu") end) Livrer()
+Verifie("objection d'un non-candidat : aux officiers, sans vote", a3.etat == "trancher" and a3.sansVote)
+local vuP = clients["Mira Lune"].Raid.annonces
+Verifie("les joueurs voient « aux officiers »", vuP[#vuP].etat == "trancher" and vuP[#vuP].avant == "delai")
+Verifie("pas de tour en cours (la soirée pourrait se fermer), mais à trancher", M.ToursEnCours() == 0)
+local okD = Avec(ML, function (R) return R.Decider(a3, "Mira Lune", "wish", "butin mieux partagé") end) Livrer()
+Verifie("décision : à une présente hors liste, avec motif", okD and a3.etat == "attribue" and a3.attributaire == "Mira Lune" and vuP[#vuP].attributaire == "Mira Lune")
 print("8. fermeture, rechargement : les remises restent suivies")
 local ok2 = Avec(ML, function (R) return R.FermerSoiree() end) Livrer()
 Verifie("soirée fermée (plus de tour en cours)", ok2 == true and not M.db.ouverte)
@@ -195,7 +207,7 @@ actif = clients[ML] OpusDB = actif.db
 local R2 = clients[ML].Raid
 R2.attributions = {}
 Evenement(ML, "PLAYER_LOGIN")
-Verifie("après /reload soirée fermée : " .. #R2.attributions .. " attributions à remettre gardées, sans tour relancé", #R2.attributions == 2 and R2.ToursEnCours() == 0)
+Verifie("après /reload soirée fermée : " .. #R2.attributions .. " attributions à remettre gardées, sans tour relancé", #R2.attributions == 3 and R2.ToursEnCours() == 0)
 
 print("9. essai hors groupe après la soirée : journal à part")
 groupe = false

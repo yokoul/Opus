@@ -64,7 +64,7 @@ local function Etat (a)
 		return "Suicide King " .. Chrono(a), "cours", (a.veut and "tu es sur les rangs" or "hors liste") .. (moi ~= "" and (" · " .. moi) or "")
 	end
 	if a.etat == "attribue" then return "attribué", "fait", "à |cffffffff" .. (a.attributaire ~= "" and a.attributaire or "?") .. "|r" end
-	if a.etat == "trancher" then return "aux officiers", "afaire", "égalité au vote : les officiers tranchent" end
+	if a.etat == "trancher" then return "aux officiers", "afaire", (a.avant == "vote" and "égalité au vote" or "objection") .. " : les officiers décident" end
 	if a.etat == "de" then return "désenchanté", "de", a.attributaire ~= "" and ("par " .. a.attributaire) or "" end
 	if a.etat == "banque" then return "banque", "neutre", "pour la banque de guilde" end
 	return nil, nil, ""

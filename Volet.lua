@@ -957,6 +957,12 @@ local function Decrire (a)
 			Appel("info", t)
 		else
 			d.sous = "Proposé à " .. Nom(a.propose)
+			-- pas candidat : l'objection reste possible, depuis la ligne dépliée (pas de banderole pour tout le raid)
+			d.explication = { "Proposé à " .. (a.propose or "?") .. " d'après les listes.",
+				"Une objection (le butin de la soirée serait mieux partagé autrement, par exemple) ouvre un vote entre les candidats ; s'il n'y en a qu'un, les officiers décident." }
+			if not a.objecte then
+				d.boutons = { { texte = "OBJECTER", clic = function () a.objecte = true Envoyer(a, "O", "!objection " .. a.n) end } }
+			else d.explication[#d.explication + 1] = "Ton objection est partie." end
 		end
 	elseif a.etat == "vote" then
 		local entre = "Entre " .. Noms(a.choix, 3)
@@ -1013,9 +1019,13 @@ local function Decrire (a)
 				sansReponse = "Sans réponse : tu passes." })
 		end
 	elseif a.etat == "trancher" then
-		d.sous, d.etiquette = "Égalité au vote · les officiers tranchent", { "OFFICIERS", "attente" }
+		-- après un vote : égalité ; droit après le délai : une objection alors qu'un seul candidat est présent
+		local egalite = a.avant == "vote"
+		d.sous, d.etiquette = (egalite and "Égalité au vote" or "Objection") .. " · les officiers décident", { "OFFICIERS", "attente" }
 		if a.candidat or Contient(a.choix, moi) or a.propose == moi then
-			Appel("info", { sous = Signe("Sablier") .. "Égalité · les officiers tranchent", explication = { "Le vote n'a pas départagé les candidats : les officiers décident, avec un motif." } })
+			Appel("info", { sous = Signe("Sablier") .. (egalite and "Égalité" or "Objection") .. " · les officiers décident",
+				explication = { egalite and "Le vote n'a pas départagé les candidats : les officiers décident, avec un motif."
+					or "Une objection, et un seul candidat présent : pas de vote, les officiers décident, avec un motif." } })
 		end
 	else
 		-- tranché : attribué, désenchanté, banque
@@ -1137,7 +1147,7 @@ end
 local function Fiche (o) Raid.OuvrirFiche(o) Accrocher() end
 
 -- « Donner à… » : le menu des présents (par classe dans un grand raid), un clic donne l'objet
-function Volet.MenuDonner (bouton, o)
+function Volet.MenuDonner (bouton, o, surChoix)
 	if not MenuUtil or not MenuUtil.CreateContextMenu then Opus.Msg("menu indisponible sur ce client : /opus raid annoncer, ou le menu du maître du butin du jeu.") return end
 	local presents = Raid.Presents and Raid.Presents() or { [Moi()] = true }
 	local parClasse, noms = {}, {}
@@ -1149,7 +1159,8 @@ function Volet.MenuDonner (bouton, o)
 		table.insert(parClasse[classe], nom)
 	end
 	table.sort(noms)
-	local function Donner (nom) Raid.DonnerDirect(o, nom) Raid.RafraichirButin() end
+	-- surChoix : pour la fiche de décision, qui choisit un présent sans rien donner encore
+	local function Donner (nom) if surChoix then surChoix(nom) return end Raid.DonnerDirect(o, nom) Raid.RafraichirButin() end
 	MenuUtil.CreateContextMenu(bouton, function (_, racine)
 		racine:CreateTitle("Donner à")
 		if #noms <= 12 then
@@ -1248,8 +1259,9 @@ local function DecrireObjet (o, presents)
 	d.aFaire = (not a) or sens == "afaire" or d.aFaire or false
 	-- une égalité au vote : une banderole pour trancher, même volet fermé
 	if a and a.etat == "trancher" then
-		d.appel = { genre = "decision", objet = d.objet, sous = "Égalité au vote · à trancher",
-			explication = { "Le vote n'a pas départagé les candidats : les officiers décident, avec un motif." },
+		d.appel = { genre = "decision", objet = d.objet, sous = a.sansVote and "Objection · aux officiers de décider" or "Égalité au vote · à trancher",
+			explication = { a.sansVote and "Objection, et un seul candidat présent : pas de vote. Les officiers décident (lui, un autre présent, Suicide King ou désenchantement), avec un motif."
+				or "Le vote n'a pas départagé les candidats : les officiers décident, avec un motif." },
 			boutons = { { texte = "TRANCHER…", principal = true, clic = function () Raid.OuvrirDecision(a) Accrocher() end } } }
 	end
 	return d, a and (a.etat == "delai" or a.etat == "vote" or a.etat == "sk" or a.etat == "trancher")

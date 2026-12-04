@@ -495,6 +495,13 @@ function Raid.FermerSoiree (pour)
 	if ml then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("fermer", ml) or false end
 	-- un tour encore ouvert finirait après la fermeture (attribution annoncée, objet donné) : on attend sa fin
 	local tours = Raid.ToursEnCours and Raid.ToursEnCours() or 0
+	local aTrancher = 0
+	for _, a in ipairs(Raid.attributions or {}) do if a.etat == "trancher" then aTrancher = aTrancher + 1 end end
+	if tours == 0 and aTrancher > 0 then
+		local raison = string.format("%d objet%s attend%s la décision des officiers (« Trancher… » dans le volet ou la fenêtre du butin)", aTrancher, aTrancher > 1 and "s" or "", aTrancher > 1 and "ent" or "")
+		Raid.Msg("|cffff5555la soirée reste ouverte|r : " .. raison .. ".")
+		return false, raison
+	end
 	if tours > 0 then
 		local raison = string.format("%d tour%s encore en cours : attends la fin, ou clos-le%s (fenêtre du butin)", tours, tours > 1 and "s" or "", tours > 1 and "s" or "")
 		Raid.Msg("|cffff5555la soirée reste ouverte|r : " .. raison .. ".")
@@ -529,7 +536,9 @@ function Raid.DemanderFermeture ()
 	-- ce qui reste en plan : des objets attribués pas encore remis
 	-- (avec un autre maître du butin, les tours et les remises sont chez lui : c'est lui qui répondra)
 	local tours = not Raid.ParLeMaitre() and Raid.ToursEnCours and Raid.ToursEnCours() or 0
-	if tours > 0 then Raid.FermerSoiree() return end      -- refusé, avec la raison
+	local aTrancher = false
+	if not Raid.ParLeMaitre() then for _, a in ipairs(Raid.attributions or {}) do if a.etat == "trancher" then aTrancher = true end end end
+	if tours > 0 or aTrancher then Raid.FermerSoiree() return end      -- refusé, avec la raison
 	local reste = Raid.ARemettre and #Raid.ARemettre() or 0
 	local avertir = reste > 0 and string.format("\n\n|cffff8800%d objet%s encore à remettre.|r", reste, reste > 1 and "s" or "") or ""
 	StaticPopup_Show("OPUS_FERMER_SOIREE", avertir)
