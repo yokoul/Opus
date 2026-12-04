@@ -229,7 +229,10 @@ local function Rafraichir (cadre)
 	local donjons = Opus.DonjonsDemandes()
 	local joueurs, n = {}, 0
 	for _, e in ipairs(Opus.Envies()) do if not joueurs[e.par] then joueurs[e.par] = true n = n + 1 end end
-	x.titreEnvies:SetText("Envies de donjon de la guilde" .. Opus.Gris(("   %d donjon(s) · %d joueur(s)"):format(#donjons, n)))
+	-- le relais vers Discord : combien de membres en ligne font tourner le client opus-bridge (/opus bridge les nomme)
+	local relais = Opus.BridgesEnLigne and Opus.BridgesEnLigne() or 0
+	x.titreEnvies:SetText("Envies de donjon de la guilde" .. Opus.Gris(("   %d donjon(s) · %d joueur(s) · "):format(#donjons, n))
+		.. (relais > 0 and Opus.Vert(("relais Discord : %d en ligne"):format(relais)) or Opus.Rouge("relais Discord : personne en ligne")))
 	x.titreEnvies:ClearAllPoints() x.titreEnvies:SetPoint("TOPLEFT", 4, -y - 4)
 	y = y + 26
 	x.videEnvies:SetShown(#donjons == 0)

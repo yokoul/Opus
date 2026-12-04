@@ -6,6 +6,7 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 ## À paraître
 
 ### Donjons
+- L'onglet Groupe dit combien de membres en ligne font tourner le client opus-bridge (« relais Discord : 2 en ligne ») : c'est ce qui porte une envie de donjon jusqu'à Discord. /opus bridge les nomme. Chacun l'annonce à sa connexion ; les membres restés sur une version d'avant ne sont pas comptés.
 - Les envies de donjon ne proposent plus « Maintenant » : l'expédition Raid-Helper qui en naissait, un quart d'heure plus tard, avait déjà ses inscriptions closes. « Ce soir » devient le choix par défaut. Les envies « maintenant » des versions précédentes restent affichées.
 
 ### Guilde
@@ -46,6 +47,7 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 - Les règles fixes (/opus raid regle) ne s'ajoutent et ne se retirent plus qu'avec le droit de gérer le butin (/opus raid droits) ; la liste reste lisible par tous.
 
 ### English
+- The Group tab shows how many online members are running the opus-bridge client ("Discord relay: 2 online"): that is what carries a dungeon wish to Discord. /opus bridge lists them. Each member announces it at login; members on an older version are not counted.
 - The calculation detail for the whole raid: in the unfolded line of the side panel, a "Details" button opens the same table the master looter sees (the score bar and its four parts, rank, what each candidate wears, what they received tonight). The master looter sends the calculation with the announcement.
 - An objection when everyone present is a candidate (small group, two-player trial) no longer opens a vote nobody can cast: officers decide right away. An item decided by officers mid-vote now reads "officers' decision" for players instead of "after the vote".
 - Side panel, player side: the running round unfolds by itself (object, withdraw and the explanation are in view without clicking the line), and the unfolded line shows the calculation sent by the master looter: present candidates, their score and the item's rank in their list.

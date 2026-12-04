@@ -607,3 +607,58 @@ Opus.Commande("diagnoms", "diagnoms", "comment le jeu écrit les noms (messages,
 	for _, x in ipairs(doubles) do L("  " .. x) end
 	Opus.db.diagNoms = { t = time(), version = Opus.version, lignes = lignes }
 end)
+
+------------------------------------------------------------------------
+-- Qui fait tourner le client opus-bridge ? Une envie de donjon ne devient une expédition sur Discord que si un membre
+-- équipé du client la porte au site : chacun dit à sa connexion s'il l'a (« b;1 » ou « b;0 », avec « ? » pour que
+-- les équipés en ligne se signalent en retour), et l'onglet Groupe affiche combien sont en ligne.
+------------------------------------------------------------------------
+
+local charge = time()
+local bridges = {}                  -- [nom du roster] = true : ce membre a dit avoir le client, depuis notre connexion
+
+-- Le client écrit son flux dans OpusBridgeFeed au moins une fois par heure tant qu'il tourne : un flux de moins de
+-- douze heures à la connexion (une longue session comprise), c'est un client en marche.
+function Opus.BridgeActif ()
+	local f = OpusBridgeFeed
+	local recu = type(f) == "table" and tonumber(f.recu)
+	return recu ~= nil and charge - recu < 12 * 3600
+end
+
+-- combien de membres en ligne ont le client (soi compris), et leurs noms
+function Opus.BridgesEnLigne ()
+	local noms = {}
+	if Opus.BridgeActif() then noms[1] = Opus.MonNom() end
+	for nom in pairs(bridges) do
+		local m = Opus.TrouverMembre(nom)
+		if m and m.enLigne and nom ~= noms[1] then noms[#noms + 1] = nom end
+	end
+	table.sort(noms)
+	return #noms, noms
+end
+
+Opus.recepteurs.b = function (_, champs, expediteur)
+	local m = Opus.TrouverExpediteur(expediteur)
+	local nom = m and m.nom or Opus.Court(expediteur)
+	local avant = bridges[nom]
+	bridges[nom] = champs[2] == "1" or nil
+	-- il vient de se connecter : s'il demande, les équipés se signalent, chacun après un délai au hasard
+	if champs[3] == "?" and Opus.BridgeActif() then
+		C_Timer.After(2 + math.random() * 20, function () Opus.Envoyer("b" .. FS .. "1") end)
+	end
+	if avant ~= bridges[nom] and Opus.Rafraichir then Opus.Rafraichir() end
+end
+
+local ditBridge = false
+Opus.Ecoute("PLAYER_ENTERING_WORLD", function ()
+	if ditBridge then return end
+	ditBridge = true
+	C_Timer.After(30, function () Opus.Envoyer("b" .. FS .. (Opus.BridgeActif() and "1" or "0") .. FS .. "?") end)
+end)
+
+Opus.Commande("bridge", "bridge", "qui, en ligne, fait tourner le client opus-bridge (le relais des envies vers Discord)", function ()
+	local n, noms = Opus.BridgesEnLigne()
+	if n == 0 then Msg("aucun membre en ligne ne fait tourner le client opus-bridge : une envie de donjon n'ira sur Discord que quand l'un d'eux se connectera.")
+	else Msg(("%d membre(s) en ligne avec le client opus-bridge : %s."):format(n, table.concat(noms, ", "))) end
+	Msg("ton client : " .. (Opus.BridgeActif() and "en marche." or "pas vu (flux absent ou vieux de plus de douze heures à ta connexion)."))
+end)
