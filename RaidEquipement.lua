@@ -84,17 +84,20 @@ local function Unites ()
 	return u
 end
 
--- le suivant à inspecter : un candidat d'abord, puis le plus ancien
+-- le suivant à inspecter : un candidat d'abord, puis le plus ancien ; celui qui n'a pas répondu attend son tour
+local REESSAI = 30                  -- secondes avant de redemander quelqu'un qui n'a pas répondu
+local essais = {}                   -- [nom] = GetTime() de la dernière demande restée sans réponse
 local function Suivant ()
 	local meilleur, sonAge, sonRang
 	local maintenant = GetTime()
 	for _, unite in ipairs(Unites()) do
 		if not UnitIsUnit(unite, "player") and UnitIsConnected(unite) and CanInspect(unite) and CheckInteractDistance(unite, 1) then
-			local nom = Raid.Court(GetUnitName(unite, true))
+			local nom = Raid.Nomme(GetUnitName(unite, true))
 			local e = nom and Raid.equipe[nom]
 			local age = e and (maintenant - e.t) or math.huge
 			local rang = prioritaires[nom] and 1 or 2
-			if age > (rang == 1 and FRAIS_CANDIDAT or FRAIS) and (not meilleur or rang < sonRang or (rang == sonRang and age > sonAge)) then
+			local patiente = essais[nom] and maintenant - essais[nom] < REESSAI
+			if not patiente and age > (rang == 1 and FRAIS_CANDIDAT or FRAIS) and (not meilleur or rang < sonRang or (rang == sonRang and age > sonAge)) then
 				meilleur, sonAge, sonRang = unite, age, rang
 			end
 		end
@@ -111,12 +114,14 @@ C_Timer.NewTicker(1.5, function ()
 	if enCours and GetTime() - enCours.depuis < ATTENTE then return end
 	enCours = nil
 	if not IsInGroup() or InCombatLockdown() or not Libre() then return end
-	-- seulement en raid, ou en groupe pendant une soirée (l'essai en donjon) ou avec la comparaison du butin de groupe
-	if not IsInRaid() and not (Raid.db and Raid.db.ouverte) and #(Raid.annonces or {}) == 0
+	-- seulement pendant une soirée (ou une annonce en cours), ou avec la comparaison du butin de groupe : jamais dans
+	-- le raid d'une autre guilde ni en raid sans soirée, où Opus n'a rien à comparer (et gênerait les addons qui inspectent)
+	if not (Raid.db and Raid.db.ouverte) and #(Raid.annonces or {}) == 0
 		and not (Opus.ButinGroupeActif and Opus.ButinGroupeActif()) then return end
 	local unite = Suivant()
 	if not unite then return end
-	enCours = { guid = UnitGUID(unite), unite = unite, nom = Raid.Court(GetUnitName(unite, true)), depuis = GetTime() }
+	enCours = { guid = UnitGUID(unite), unite = unite, nom = Raid.Nomme(GetUnitName(unite, true)), depuis = GetTime() }
+	essais[enCours.nom] = GetTime()
 	NotifyInspect(unite)
 end)
 
@@ -129,10 +134,40 @@ Raid.Ecoute("INSPECT_READY", function (guid)
 	local t = { t = GetTime() }
 	for _, case in ipairs(TOUTES) do t[case] = Objet(c.unite, case) end
 	Raid.equipe[c.nom] = t
-	prioritaires[c.nom] = nil
+	prioritaires[c.nom], essais[c.nom] = nil, nil
 	if Libre() and ClearInspectPlayer then ClearInspectPlayer() end
 	if Raid.RafraichirFiche then Raid.RafraichirFiche() end
 end)
+
+------------------------------------------------------------------------
+-- dit par l'intéressé : un candidat qui a Opus envoie lui-même ce qu'il porte à l'emplacement de l'objet (message E),
+-- sans attendre que chacun l'inspecte (portée, combat, un joueur à la fois). L'inspection reste là pour les autres.
+--   E;x;case=objet,case=objet…        (« x » : les versions d'avant l'ignorent)
+------------------------------------------------------------------------
+
+local ditA = {}                     -- [cases dites] = GetTime() : pas deux fois la même chose dans la minute
+function Raid.DireEquipement (id)
+	local cases = id and Raid.CasesDe(id)
+	if not cases or not Raid.EnvoyerBrut or not IsInGroup() then return end
+	local parts = {}
+	for _, case in ipairs(cases) do parts[#parts + 1] = case .. "=" .. Porte(case) end
+	local texte = table.concat(parts, ",")
+	if ditA[texte] and GetTime() - ditA[texte] < 60 then return end
+	ditA[texte] = GetTime()
+	-- un petit délai au hasard : dix candidats ne parlent pas tous dans la même image
+	C_Timer.After(math.random() * 1.5, function () Raid.EnvoyerBrut("E;x;" .. texte) end)
+end
+function Raid.RecevoirEquipement (de, champs)
+	local e = Raid.equipe[de] or { t = 0 }
+	local lu = false
+	for c, objet in tostring(champs or ""):gmatch("(%d+)=([%-%d:]+)") do
+		local case = tonumber(c)
+		if case and case >= 1 and case <= 18 then e[case], lu = objet, true end
+	end
+	if not lu then return end
+	Raid.equipe[de] = e
+	if Raid.RafraichirFiche then Raid.RafraichirFiche() end
+end
 
 local function Niveau (id)
 	local ilvl = Info and select(4, Info(id))

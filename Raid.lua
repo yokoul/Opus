@@ -418,6 +418,9 @@ function Raid.OuvrirSoiree (pour)
 	suspendue = false
 	Raid.Annoncer(string.format("Soirée de guilde ouverte : le butin suit les règles d'Opus (%d sur %d de la guilde).", guilde, taille))
 	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end
+	if Raid.VerifierRoles then Raid.VerifierRoles(true) end
+	-- sans maître du butin, les objets partent aux dés du jeu : Opus ne voit pas le corps
+	if not Raid.MaitreButin() then Raid.Msg("|cffff8800le butin du groupe n'est pas en « maître du butin »|r : Opus ne mène l'attribution que dans ce mode.") end
 	if Opus.Rafraichir then Opus.Rafraichir() end
 	return true
 end

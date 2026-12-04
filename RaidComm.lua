@@ -47,6 +47,8 @@ local function Envoyer (texte)
 	return false
 end
 
+Raid.EnvoyerBrut = Envoyer
+
 -- côté maître du butin (Attribution.lua)
 function Raid.Diffuser (...)
 	local champs = { ... }
@@ -152,8 +154,40 @@ local function DireBientot ()
 	C_Timer.After(3, function () diffusion = nil Raid.DiffuserSoiree() end)
 end
 Raid.Ecoute("GROUP_ROSTER_UPDATE", function () if IsInGroup() and Raid.MaitreButin() == Raid.MonNom() then DireBientot() end end)
+-- Le maître du butin change pendant qu'un tour tourne : le tour reste chez l'ancien (ses minuteurs, son décompte, sa
+-- liste Suicide King), qui ne peut plus donner depuis le corps. On le dit haut et fort, à lui et à qui mène le raid.
+local mlConnu
+local function Passation ()
+	local ml = Raid.MaitreButin()
+	local avant = mlConnu
+	mlConnu = ml
+	if not avant or ml == avant then return end
+	local moi = Raid.MonNom()
+	if avant == moi then
+		local tours = Raid.ToursEnCours and Raid.ToursEnCours() or 0
+		local reste = Raid.ARemettre and #Raid.ARemettre() or 0
+		if tours > 0 then
+			Raid.Annoncer(string.format("Attention : le maître du butin a changé pendant %d tour%s. %s les termine ; ses objets seront remis par échange. Mieux : lui rendre la main jusqu'à la fin du tour.",
+				tours, tours > 1 and "s" or "", moi))
+			Msg(string.format("|cffff5555tu n'es plus maître du butin, avec %d tour%s en cours|r : ils se terminent chez toi, mais tu ne peux plus donner depuis le corps. Demande à reprendre la main, ou remets par échange.", tours, tours > 1 and "s" or ""))
+		elseif reste > 0 then
+			Msg(string.format("|cffff8800tu n'es plus maître du butin|r : %d objet%s encore à remettre, par échange.", reste, reste > 1 and "s" or ""))
+		end
+	elseif Raid.PeutMenerSoiree() then
+		local n = 0
+		for _, a in ipairs(Raid.annonces or {}) do
+			if a.ml == avant and not a.finie and (a.etat == "delai" or a.etat == "vote" or a.etat == "sk") then n = n + 1 end
+		end
+		if n > 0 then
+			Msg(string.format("|cffff5555le maître du butin vient de changer pendant %d tour%s|r : %s les menait. Rends-lui la main jusqu'à la fin du tour (%s ne voit pas ces tours).",
+				n, n > 1 and "s" or "", avant, ml or "le nouveau"))
+		end
+	end
+end
+Raid.Ecoute("GROUP_ROSTER_UPDATE", function () if IsInGroup() then mlConnu = mlConnu or Raid.MaitreButin() else mlConnu = nil end end)
 Raid.Ecoute("PARTY_LOOT_METHOD_CHANGED", function ()
 	if not IsInGroup() then return end
+	Passation()
 	if Raid.MaitreButin() == Raid.MonNom() then DireBientot()
 	else
 		Raid.ref = nil
@@ -178,6 +212,10 @@ end)
 
 -- côté joueur (Vote.lua) : mot = « O » (objection, avec son motif), « B » (un vote, pour ce candidat) ou « W »
 function Raid.Repondre (mot, n, quoi)
+	-- qui se déclare ou objecte dit aussi ce qu'il porte à cet emplacement, pour la comparaison
+	if (mot == "W" or mot == "O") and Raid.DireEquipement then
+		for _, a in ipairs(Raid.annonces or {}) do if a.n == tonumber(n) and not a.finie then Raid.DireEquipement(a.id) break end end
+	end
 	return Envoyer(mot .. FS .. n .. (quoi and (FS .. tostring(quoi):gsub("[;~]", " ")) or ""))
 end
 
@@ -196,6 +234,11 @@ Raid.Ecoute("CHAT_MSG_ADDON", function (prefixe, message, canal, expediteur)
 		-- une seule réponse pour plusieurs demandes rapprochées (tout le raid qui entre dans l'instance)
 		if de ~= moi and Raid.MaitreButin() == moi then DireBientot() end
 		if de ~= moi and #Raid.attributions > 0 and Raid.RenvoyerEtat then Raid.RenvoyerEtat() end
+		return
+	end
+	-- ce qu'un joueur porte, dit par lui (RaidEquipement.lua)
+	if c[1] == "E" then
+		if de ~= moi and Raid.RecevoirEquipement then Raid.RecevoirEquipement(de, c[3]) end
 		return
 	end
 	-- la soirée partagée

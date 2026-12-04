@@ -472,6 +472,32 @@ local function RafraichirSoir (cadre)
 	if remis > 0 then resume[#resume + 1] = remis .. " remis" end
 	if banque > 0 then resume[#resume + 1] = banque .. " à la banque" end
 	cadre.resumeSoir:SetText(#resume > 0 and table.concat(resume, " · ") or "")
+	-- pas maître du butin : les annonces reçues de lui (les mêmes que l'onglet « Ce soir » du volet)
+	if total == 0 then
+		local recues = Raid.annonces or {}
+		local premier = math.max(1, #recues - MAX_ANNONCES + 1)
+		for n = premier, #recues do
+			local a = recues[n]
+			k = k + 1
+			local l = LigneSoir(cadre, k)
+			local qui = a.attributaire and a.attributaire ~= "" and a.attributaire or nil
+			local etat, sens = "en cours", "cours"
+			if a.etat == "attribue" then etat, sens = "attribué", "fait"
+			elseif a.etat == "de" then etat, sens = "désenchanté", "neutre"
+			elseif a.etat == "banque" then etat, sens = "banque", "neutre"
+			elseif a.etat == "trancher" then etat, sens = "aux officiers", "afaire"
+			elseif a.etat == "vote" then etat = "vote" elseif a.etat == "sk" then etat = "Suicide King" elseif a.etat == "delai" then etat = "objections" end
+			l.num:SetText(a.n)
+			Raid.PoserIcone(l.icone, a.id, a.lien)
+			l.objet:SetText(((Raid.LienAJour(a.lien, a.id) or ""):gsub("%[(.-)%]", "%1")))
+			l.a:SetText(qui or (a.propose and a.propose ~= "" and sens == "cours" and ("proposé : " .. a.propose)) or "")
+			l.voie:SetText(a.avant == "vote" and "vote" or a.avant == "sk" and "Suicide King" or a.avant == "delai" and "liste" or "")
+			Raid.PoserPastille(l.etat, etat, sens)
+			l:ClearAllPoints() l:SetPoint("TOPLEFT", 12, cadre.yAnnonces - (k - 1) * 20)
+			l:Show()
+		end
+		if k > 0 then cadre.resumeSoir:SetText(Pluriel(k, "objet") .. " · mené par " .. (recues[#recues].ml or "le maître du butin")) end
+	end
 	cadre.vide:SetShown(k == 0)
 	cadre.plusTot:SetShown(total > MAX_ANNONCES)
 	cadre.plusTot:SetText(Opus.Gris(string.format("… et %d plus tôt (/opus raid objections)", total - MAX_ANNONCES)))

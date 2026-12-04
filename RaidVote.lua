@@ -234,8 +234,9 @@ function Raid.RecevoirAnnonce (ml, c)
 		Raid.annonces[#Raid.annonces + 1] = { ml = ml, n = n, id = id, lien = Raid.LienDe(id), propose = c[4] or "?", etat = "delai", fin = GetTime() + secondes, duree = secondes, candidat = candidat,
 			candidats = Raid.Liste(c[6]), chaine = (c[7] and c[7]:find("^item:")) and c[7] or nil }
 		masquee = false
-		-- leur équipement, pour comparer au moment du vote
+		-- leur équipement, pour comparer au moment du vote ; le mien, je le dis moi-même
 		Raid.Prioriser(Raid.Liste(c[6]))
+		if candidat and Raid.DireEquipement then Raid.DireEquipement(id) end
 	else
 		local a = Trouver(ml, n)
 		-- un résultat d'une annonce qu'on n'a pas vue : donné directement par le maître du butin (en direct), ou repris

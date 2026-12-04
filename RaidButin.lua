@@ -445,6 +445,20 @@ local function Rattacher (releves)
 			end
 		end
 	end
+	-- Le jeu ne dit pas toujours de quel corps vient un objet (pas de source, ou une attribution reprise du journal après
+	-- un rechargement) : le même objet déjà annoncé et pas encore donné, c'est lui, une fois par attribution. Sans cela,
+	-- chaque réouverture du corps empilait une ligne « à annoncer » de plus et relançait un tour sur le même objet.
+	for _, o in ipairs(releves) do
+		if not o.attribution then
+			for _, a in ipairs(Raid.attributions) do
+				if not pris[a] and not a.donne and not a.remis and a.id == o.id and (not o.source or not a.source) then
+					pris[a], o.attribution = true, a
+					if o.source and not a.source then a.source = o.source end
+					break
+				end
+			end
+		end
+	end
 end
 
 -- Les objets montrés : ceux d'avant qui ne sont pas terminés, puis les nouveaux (un corps rouvert n'ajoute rien).
@@ -517,7 +531,9 @@ Raid.Commande("diag", "diag", "pourquoi la fenêtre du butin s'ouvre ou non sur 
 end)
 
 Raid.Ecoute("LOOT_OPENED", function ()
-	dernierCorps = string.format("%s, %d objet(s), %d retenu(s)", date("%H:%M:%S"), GetNumLootItems() or 0, #Relever())
+	local releve = Relever()
+	dernierCorps = string.format("%s, %d objet(s), %d retenu(s), corps %s", date("%H:%M:%S"), GetNumLootItems() or 0, #releve,
+		releve[1] and (releve[1].source and "reconnu" or "sans identifiant") or "?")
 	-- seulement dans une soirée de guilde ouverte (Raid.lua) : jamais dans le raid d'une autre guilde ; en groupe,
 	-- pour l'essai en donjon (/opus raid essai)
 	if not IsInGroup() or not Raid.EstMaitreButin() or not Raid.PeutGerer() then return end

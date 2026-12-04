@@ -36,6 +36,12 @@ StaticPopup_Show = function (n, t) print("  [confirmation " .. n .. "]" .. tostr
 C_Timer = { After = function (s, f) minuteries[#minuteries + 1] = { t = temps + s, f = f, c = actif } end,
 	NewTicker = function (s, f) minuteries[#minuteries + 1] = { t = temps + s, f = f, c = actif, tous = s } end }
 SendChatMessage = function (m) print("  [chat " .. actif.nom .. "] " .. m) end
+GetItemInfoInstant = function (id) return id, "Armure", "Tissu", "INVTYPE_HAND", "icone", 4, 1 end
+GetItemInfo = function (id) return "Objet " .. id, nil, 4, 60 end
+GetInventoryItemLink = function (u, case) return "|Hitem:" .. (5000 + #actif.nom) .. ":0:0:0:0:0:0|h[Gants]|h" end
+GetNumSubgroupMembers = function () return 0 end
+UnitIsConnected = function () return false end
+InspectFrame = nil
 local VERB = os.getenv("VERB")
 local function Client (nom, reglages)
 	local Opus = { commandes = {}, recepteurs = {} }
@@ -69,8 +75,7 @@ local function Client (nom, reglages)
 	Raid.LienAJour = function (l) return l end
 	Raid.TexteAnnonce = function (lien, r, fin) return lien .. (fin or "") end
 	Raid.Liste = function (s) local t = {} for n in tostring(s or ""):gmatch("[^,]+") do t[#t + 1] = n end return t end
-	Raid.Prioriser = function () end
-	for _, fch in ipairs({ "RaidScore.lua", "RaidAttribution.lua", "RaidSuicideKing.lua", "RaidComm.lua", "RaidVote.lua" }) do Charger(fch) end
+	for _, fch in ipairs({ "RaidScore.lua", "RaidEquipement.lua", "RaidAttribution.lua", "RaidSuicideKing.lua", "RaidComm.lua", "RaidVote.lua" }) do Charger(fch) end
 	Raid.RafraichirVote = function () end
 	Raid.OuvrirDecision = function () end
 	c.Raid = Raid
@@ -153,6 +158,8 @@ Verifie("l'objet complet arrive (" .. tostring(an and an.chaine) .. ")", an and 
 local absent = false for _, n in ipairs(an.candidats) do if n == "Absente Loin" then absent = true end end
 Verifie("l'absente n'est pas dans la liste envoyée, le proposé est en tête", not absent and an.candidats[1] == an.propose)
 
+local eq = clients["Mira Lune"].Raid.equipe["Brannok Fer"]
+Verifie("un candidat a dit ce qu'il porte : connu d'une électrice sans inspection (" .. tostring(eq and eq[10]) .. ")", eq and eq[10] == tostring(5000 + #"Brannok Fer"))
 print("5. un joueur sourd pendant le résultat : l'annonce finit par s'en aller")
 clients["Mira Lune"].sourd = true
 Avancer(125)

@@ -113,6 +113,35 @@ function Raid.Banquier ()
 	return Raid.MonNom()
 end
 
+-- Les rôles de la soirée, dits au maître du butin : à l'ouverture, et quand un rôle change tout seul (celui qu'on avait
+-- choisi a quitté le raid). Ils se changent à tout moment : pupitre (la roue), ou la ligne du bas du volet.
+local dits
+function Raid.VerifierRoles (toujours)
+	if not Raid.db or not Raid.db.ouverte or not IsInGroup() then dits = nil return end
+	if Raid.ParLeMaitre() then return end               -- les rôles sont ceux du maître du butin
+	local presents = Raid.Presents()
+	local r = Raid.db.reglages
+	local de, banque = Raid.Desenchanteur(), Raid.Banquier()
+	local parti = {}
+	if r.desenchanteur and r.desenchanteur ~= "" and presents and not presents[r.desenchanteur] then parti[#parti + 1] = r.desenchanteur .. " (désenchanteur)" end
+	if r.banquier and r.banquier ~= "" and presents and not presents[r.banquier] then parti[#parti + 1] = r.banquier .. " (banque)" end
+	local etat = (de or "-") .. "/" .. banque .. "/" .. table.concat(parti, ",")
+	if not toujours and etat == dits then return end
+	local premier = dits == nil
+	dits = etat
+	if not toujours and premier and #parti == 0 then return end        -- rien n'a changé depuis le chargement
+	if #parti > 0 then Msg("|cffff8800" .. table.concat(parti, " et ") .. " n'est plus dans le raid.|r") end
+	Msg(string.format("rôles de la soirée : désenchanteur %s · banque %s. Pour changer : la roue du pupitre.",
+		de and ("|cffffffff" .. de .. "|r" .. ((not r.desenchanteur or r.desenchanteur ~= de) and " (auto)" or "")) or "|cffff8800personne : ce qui devait être désenchanté part à la banque|r",
+		"|cffffffff" .. banque .. "|r" .. (banque == Raid.MonNom() and " (toi)" or "")))
+end
+local bientot
+Raid.Ecoute("GROUP_ROSTER_UPDATE", function ()
+	if bientot or not Raid.db or not Raid.db.ouverte then return end
+	bientot = true
+	C_Timer.After(4, function () bientot = nil Raid.VerifierRoles() end)
+end)
+
 -- Au désenchantement : le désenchanteur, sinon la banque (au banquier, qu'on lui remet s'il n'est pas le maître du
 -- butin). comment : ajouté à l'annonce.
 function Raid.Desenchanter (a, comment)

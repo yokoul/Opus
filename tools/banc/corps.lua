@@ -16,7 +16,7 @@ local corps = {}
 GetNumLootItems = function () return #corps end
 GetLootSlotLink = function (s) return corps[s] and Lien(corps[s]) end
 GetLootSlotInfo = function (s) return "icone", "Objet " .. tostring(corps[s]), 1, nil, 4 end
-GetLootSourceInfo = function () return "Creature-0-1" end
+GetLootSourceInfo = function () if SANS_SOURCE then return nil end return "Creature-0-1" end
 GetLootThreshold = function () return 4 end
 local dons = {}
 GetMasterLootCandidate = function (slot, i) return ({ "Illustre", "Seliane", "Brannok" })[i] end
@@ -56,6 +56,25 @@ local function Ev (e, ...) for _, f in ipairs(ecoutes[e] or {}) do f(...) end en
 local echecs = 0
 local function Verifie (quoi, ok) print((ok and "  ok   " or "  ÉCHEC ") .. quoi) if not ok then echecs = echecs + 1 end end
 
+if SANS_SOURCE then
+	corps = { 100, 300 }
+	Ev("LOOT_OPENED")
+	local o = Raid.ObjetsDuCorps()
+	local a = Raid.Lancer(o[1]) o[1].attribution = a
+	for tour = 1, 3 do Ev("LOOT_CLOSED") Avancer(5) Ev("LOOT_OPENED") end
+	local n100, libres = 0, 0
+	for _, x in ipairs(Raid.ObjetsDuCorps()) do if x.id == 100 then n100 = n100 + 1 if not x.attribution then libres = libres + 1 end end end
+	Verifie("corps rouvert trois fois pendant le délai : une seule ligne pour l'objet annoncé (" .. n100 .. ")", n100 == 1 and libres == 0)
+	Ev("LOOT_CLOSED") Avancer(200)
+	Verifie("attribué corps fermé", a.etat == "attribue" and #dons == 0)
+	Ev("LOOT_OPENED") Raid.RafraichirButin()
+	n100, libres = 0, 0
+	for _, x in ipairs(Raid.ObjetsDuCorps()) do if x.id == 100 then n100 = n100 + 1 if not x.attribution then libres = libres + 1 end end end
+	Verifie("rouvert après l'attribution : pas de nouvelle ligne à annoncer, l'objet est donné (" .. #dons .. " don)", libres == 0 and #dons == 1)
+	Verifie("un seul tour lancé de toute la soirée", #Raid.attributions == 1)
+	print(echecs == 0 and "TOUT PASSE" or (echecs .. " ÉCHEC(S)"))
+	return
+end
 corps = { 100, 100, 300 }
 Ev("LOOT_OPENED")
 local objets = Raid.ObjetsDuCorps()
