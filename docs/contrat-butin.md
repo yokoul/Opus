@@ -110,7 +110,7 @@ par sa lettre, son identifiant et sa date ; l'identifiant est `<maître du butin
 | `X` | Objection | id de `O`, auteur |
 | `V` | Vote | id de `X`, voix du proposé, voix des autres candidats, abstentions, quorum atteint (0/1), gagnant (vide : égalité ou pas de quorum), voix de chaque candidat `nom:voix,…` |
 | `D` | Décision des officiers | id de `O` (vide après un rechargement en plein Suicide King), attributaire, officier, motif |
-| `A` | Attribution | id de `T`, attributaire (vide pour la banque), voie (`wish`, `sk`, `de` ou `banque`) |
+| `A` | Attribution | id de `T`, attributaire (vide pour la banque), voie (`wish`, `sk`, `de`, `banque` ou `suivi`) |
 | `M` | Remise | id de `A`, destinataire, mode (`echange` : par échange ; `ramasse` : le maître du butin lui-même ; `maitre` : donné depuis le corps par le menu du maître du butin) |
 | `K` | Écart constaté | id de `A`, nature (`autre_destinataire`, `pas_remis`, `delai_proche`), détail (le destinataire réel, l'attributaire, ou les secondes d'échange restantes) |
 | `C` | Correction | voir ci-dessous |
@@ -120,6 +120,18 @@ n'ajoute que les nouveaux. Un `K` `pas_remis` noté à un export est résolu de 
 attribution arrive dans un export suivant.
 
 `T` porte les présents parce que le site en a besoin pour compter les prios perdues : un candidat absent ne perd rien.
+
+## Soirée suivie (raid hors Opus)
+
+Dans un raid où Opus ne mène pas le butin (à 40 en alliance, sur un autre système), un membre peut **suivre** la soirée
+(`/opus raid suivre`, ou « Suivre » au pupitre). L'addon n'annonce rien, n'envoie rien aux autres addons et n'ouvre
+aucune fenêtre : il lit le chat de butin et note, pour chaque objet épique (ou d'une liste de l'instantané importé) reçu
+par un membre de la guilde, un `T` (présents : les membres de la guilde dans le raid) puis un `A` de voie `suivi`. Ni
+proposition, ni remise, ni écart. Un seul membre suit la soirée.
+
+Côté site, une attribution `suivi` compte comme un objet reçu (liste de souhaits, historique) et remet les compteurs
+du servi à zéro si l'objet était dans sa liste ; elle ne fait perdre de prio à personne et ne touche pas la liste
+Suicide King.
 
 ## Suicide King
 

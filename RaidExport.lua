@@ -42,7 +42,8 @@ local function PasRemis (s)
 	for _, e in ipairs(s.evenements) do
 		if e.lettre == "M" then remis[e.attribution] = true end
 		if e.lettre == "K" and e.nature == "pas_remis" then signales[e.attribution] = true end
-		if e.lettre == "A" and e.attributaire ~= "" and e.voie ~= "banque" then attributions[#attributions + 1] = e end
+		-- (une soirée suivie note ce qui est déjà reçu : rien à remettre)
+		if e.lettre == "A" and e.attributaire ~= "" and e.voie ~= "banque" and e.voie ~= "suivi" then attributions[#attributions + 1] = e end
 	end
 	local n = 0
 	for _, a in ipairs(attributions) do
@@ -86,6 +87,7 @@ function Raid.Deposer (sansEcarts)
 	local chaine = Raid.Rapport(sansEcarts)
 	if not chaine then return end
 	-- compté après coup : les écarts « pas_remis » viennent de s'ajouter au journal
+	Raid.rapportEnAttente = s.ml .. "/" .. s.debut      -- (de cette session : pas encore lu par le bridge)
 	Raid.db.rapport = { id = s.ml .. "/" .. s.debut, n = #s.evenements, complet = not sansEcarts or nil, chaine = chaine, t = time() }
 end
 

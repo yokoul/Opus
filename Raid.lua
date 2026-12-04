@@ -370,8 +370,57 @@ function Raid.Actif ()
 	return true
 end
 
+------------------------------------------------------------------------
+-- La soirée suivie : un raid où Opus ne mène pas le butin (à 40 en alliance, sur un autre système). Rien ne s'annonce,
+-- rien ne part aux autres addons, aucune fenêtre ne s'ouvre chez personne : le poste de qui suit note seulement ce que
+-- les membres de la guilde reçoivent (RaidRemise.lua, d'après le chat de butin), pour l'historique du site et les
+-- listes de souhaits. Un seul membre suit la soirée : deux suivis feraient deux rapports.
+------------------------------------------------------------------------
+
+-- Le bridge n'envoie qu'un rapport à la fois, quand le jeu écrit ses sauvegardes (/reload, déconnexion) : celui d'une
+-- soirée finie dans cette session attend encore, et la soirée suivante prendrait sa place.
+function Raid.AvertirRapport ()
+	local s = Raid.db.soiree
+	if Raid.rapportEnAttente and s and s.guilde and Raid.rapportEnAttente == s.ml .. "/" .. s.debut then
+		Raid.Msg("|cffff8800le rapport de la soirée précédente n'est pas encore parti au site|r : fais /reload maintenant (avant le premier objet), sinon celui de cette soirée prendra sa place.")
+	end
+end
+
+function Raid.Suivre ()
+	if not Raid.PeutMenerSoiree() and not Raid.PeutGerer() then Raid.Msg("suivre une soirée : " .. Raid.QUI_MENE .. ".") return false end
+	if not IsInRaid() and not IsInGroup() then Raid.Msg("une soirée se suit en raid.") return false end
+	if Raid.db.ouverte then Raid.Msg("une soirée de guilde est ouverte : Opus y mène déjà le butin et note tout.") return false end
+	if Raid.db.suivi then Raid.Msg("la soirée est déjà suivie.") return false end
+	Raid.db.suivi = { debut = time(), par = Raid.MonNom() }
+	Raid.AvertirRapport()
+	Raid.Msg("soirée suivie : Opus note ce que les membres de la guilde reçoivent (objets épiques, et ceux des listes), sans rien annoncer ni mener. Un seul membre suit la soirée. Pour finir : /opus raid fermer.")
+	if Opus.Rafraichir then Opus.Rafraichir() end
+	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
+	return true
+end
+
+function Raid.ArreterSuivi (pourquoi)
+	if not Raid.db.suivi then return false end
+	Raid.db.suivi = nil
+	if Raid.Deposer then Raid.Deposer() end
+	local s = Raid.db.soiree
+	local n = 0
+	for _, e in ipairs(s and s.suivi and s.evenements or {}) do if e.lettre == "A" then n = n + 1 end end
+	Raid.Msg(string.format("%ssuivi terminé : %d objet%s noté%s. Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).",
+		pourquoi and (pourquoi .. " : ") or "", n, n > 1 and "s" or "", n > 1 and "s" or ""))
+	if Opus.Rafraichir then Opus.Rafraichir() end
+	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
+	return true
+end
+
 local suspendue = false
 local function Verifier ()
+	-- la soirée suivie se termine avec le raid
+	if Raid.db and Raid.db.suivi and not IsInRaid() and not IsInGroup() then
+		C_Timer.After(5, function ()
+			if Raid.db.suivi and not IsInRaid() and not IsInGroup() then Raid.ArreterSuivi("plus de raid") end
+		end)
+	end
 	if not Raid.db or not Raid.db.ouverte then suspendue = false return end
 	if not IsInRaid() and not IsInGroup() then
 		-- juste après un rechargement, le jeu annonce le groupe avant de l'avoir relu : on revérifie dans un moment
@@ -405,16 +454,20 @@ function Raid.OuvrirSoiree (pour)
 	-- les deux addons mèneraient le butin ensemble (deux fenêtres, deux Suicide King, deux jeux de durées)
 	if Raid.AncienActif and Raid.AncienActif() then Raid.Msg(Raid.AVERTI_ANCIEN) return false, "OpusRaid encore activé chez le maître du butin" end
 	if not IsInRaid() and not IsInGroup() then Raid.Msg("une soirée de guilde s'ouvre en raid.") return false end
+	if Raid.db.suivi then Raid.Msg("la soirée est suivie (Opus ne mène pas le butin) : termine le suivi d'abord, /opus raid fermer.") return false, "soirée suivie" end
 	-- un autre est maître du butin : c'est sa soirée qui mène le butin, la demande passe par lui
-	local ml = not pour and Raid.ParLeMaitre()
-	if ml then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("ouvrir", ml) or false end
 	local part, guilde, taille = Raid.PartGuilde()
+	-- un autre est maître du butin : la demande passe par lui, sauf si le raid n'est manifestement pas de la guilde
+	-- (en alliance, on ne sollicite pas le maître du butin des autres)
+	local ml = not pour and Raid.ParLeMaitre()
+	if ml and not (part and part < Seuil()) then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("ouvrir", ml) or false end
 	if not part or part < Seuil() then
 		local raison = string.format("pas un raid de guilde : %d membres de la guilde sur %d (il en faut %d %%)", guilde or 0, taille or 0, Seuil() * 100)
 		Raid.Msg("|cffff5555" .. raison .. "|r. Rien n'est ouvert.")
 		return false, raison
 	end
 	Raid.db.ouverte = { debut = time(), par = pour or Raid.MonNom() }
+	Raid.AvertirRapport()
 	suspendue = false
 	Raid.Annoncer(string.format("Soirée de guilde ouverte : le butin suit les règles d'Opus (%d sur %d de la guilde).", guilde, taille))
 	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end
@@ -426,6 +479,7 @@ function Raid.OuvrirSoiree (pour)
 end
 
 function Raid.FermerSoiree (pour)
+	if not Raid.db.ouverte and Raid.db.suivi and not pour then return Raid.ArreterSuivi() end
 	if not Raid.db.ouverte then Raid.Msg("aucune soirée ouverte.") return false, "aucune soirée ouverte" end
 	if not pour and not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
 	local ml = not pour and Raid.ParLeMaitre()
@@ -460,6 +514,7 @@ StaticPopupDialogs.OPUS_FERMER_SOIREE = {
 }
 
 function Raid.DemanderFermeture ()
+	if not Raid.db.ouverte and Raid.db.suivi then Raid.ArreterSuivi() return end
 	if not Raid.db.ouverte then Raid.Msg("aucune soirée ouverte.") return end
 	if not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
 	-- ce qui reste en plan : des objets attribués pas encore remis
@@ -549,6 +604,7 @@ SLASH_OPUSRAID2 = "/oraid"
 SlashCmdList["OPUSRAID"] = Executer
 
 Raid.Commande("aide", "aide", "cette liste", Aide)
+Raid.Commande("suivre", "suivre", "suivre une soirée où Opus ne mène pas le butin (alliance) : note ce que la guilde reçoit, sans rien annoncer", function () Raid.Suivre() end)
 Raid.Commande("ouvrir", "ouvrir", "ouvrir la soirée de guilde (en raid, si assez du raid est de la guilde)", function () Raid.OuvrirSoiree() end)
 Raid.Commande("fermer", "fermer", "fermer la soirée de guilde", function () Raid.FermerSoiree() end)
 

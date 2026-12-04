@@ -142,10 +142,56 @@ end)
 
 -- donné par le menu du maître du butin du jeu (pas par « Donner » d'Opus, qui note la remise lui-même) : le jeu dit
 -- « X reçoit le butin : [objet] ». Ce que le maître du butin ramasse pour lui-même suit par échange : pas une remise.
+-- La soirée suivie (Raid.Suivre) : ce qu'un membre de la guilde reçoit est noté, objet tombé (T) puis attribution (A,
+-- voie « suivi »), sans tour ni remise. Les objets épiques et au-dessus, et ceux d'une liste de l'instantané importé.
+local QUALITES = { a335ee = 4, ff8000 = 5, e6cc80 = 6 }
+local function Qualite (message, id)
+	local q = tonumber(message:match("|cnIQ(%d)"))
+	if q then return q end
+	-- la couleur du lien dit la qualité ; une couleur qui n'est pas celle d'un épique, c'est moins
+	local couleur = message:match("|c%x%x(%x%x%x%x%x%x)|Hitem:")
+	if couleur then return QUALITES[couleur:lower()] or 0 end
+	local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	return info and select(3, info(id)) or nil
+end
+-- le membre de la guilde que désigne ce nom du chat de butin, ou nil : un joueur d'une autre guilde qui porterait le
+-- même prénom n'est pas des nôtres (sa guilde se lit sur son unité, quand il est à portée)
+local function DeLaGuilde (nom)
+	local m = Raid.Identifier(nom)
+	if not m then return nil end
+	local maGuilde = GetGuildInfo("player")
+	local prenom = nom:match("^(%S+)")
+	-- il faut le trouver dans le raid : sous son nom complet, ou sous ce prénom avec notre guilde
+	for _, u in ipairs(Raid.Unites and Raid.Unites() or {}) do
+		if u.unite ~= "player" and u.nom then
+			local sienne = GetGuildInfo(u.unite)
+			if u.nom == m.nom and (not sienne or not maGuilde or sienne == maGuilde) then return m.nom end
+			if u.nom:match("^(%S+)") == prenom and sienne and sienne == maGuilde then return m.nom end
+		end
+	end
+	return nil
+end
+local function NoterSuivi (l, message)
+	local i = Raid.db.instantane
+	local q = Qualite(message, l.id)
+	if not ((q and q >= 4) or (i and i.souhaits and i.souhaits[l.id])) then return end
+	local qui = l.nom == Raid.MonNom() and l.nom or DeLaGuilde(l.nom)
+	if not qui then return end
+	Raid.Soiree(true)
+	local presents = {}
+	for _, m in ipairs(Raid.MembresDuRaid()) do if m.sur then presents[#presents + 1] = m.nom end end
+	table.sort(presents)
+	local tombe = Raid.Noter("T", { boss = Raid.dernierBoss or "", item = l.id, presents = presents })
+	Raid.Noter("A", { tombe = tombe, attributaire = qui, voie = "suivi" })
+	Msg("suivi : " .. (message:match("|c.-|Hitem:.-|h.-|h|r") or Raid.LienDe(l.id)) .. " » " .. qui .. ".")
+	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
+end
+
 Raid.Ecoute("CHAT_MSG_LOOT", function (message)
 	if type(message) ~= "string" or (issecretvalue and issecretvalue(message)) or not Opus.ButinGroupeLire then return end
 	local l = Opus.ButinGroupeLire(message)
 	if not l or l.quoi ~= "recoit" or not l.id or not l.nom then return end
+	if Raid.db.suivi and not Raid.db.ouverte then NoterSuivi(l, message) return end
 	-- la phrase du jeu peut ne porter que le prénom : le nom de la guilde, comme les attributions
 	l.nom = Raid.Nomme(l.nom) or l.nom
 	local voulue, autre

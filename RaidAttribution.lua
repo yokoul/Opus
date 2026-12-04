@@ -29,11 +29,14 @@ end
 -- annonce : un objet s'annonce (pas une remise ni un écart, qui suivent la soirée d'où ils viennent). Le journal repart
 -- alors de zéro si ce n'est plus la même soirée : un essai (hors groupe, ou sur un instantané d'essai) avant ou après
 -- la soirée de guilde. Sans cela, l'essai de 19 h 45 partait au site avec le raid de 20 h.
-local function EnGuilde () return Raid.db.ouverte and (IsInRaid() or IsInGroup()) and true or false end
+local function EnGuilde () return (Raid.db.ouverte or Raid.db.suivi) and (IsInRaid() or IsInGroup()) and true or false end
+local function EnSuivi () return Raid.db.suivi and not Raid.db.ouverte and true or false end
 local function Essai (id) return tostring(id or ""):match("^essai") and true or false end
 local function Autre (s)
 	local i = Raid.db.instantane
 	if #s.evenements > 0 and (s.guilde or false) ~= EnGuilde() then return true end
+	-- une soirée suivie (alliance) et une soirée de guilde ne font pas le même rapport
+	if #s.evenements > 0 and (s.suivi or false) ~= EnSuivi() then return true end
 	-- le premier objet annoncé avant l'import : la soirée prend l'instantané en route, tant qu'aucun rang n'a bougé
 	if not s.instantane and i and not s.skBouge then
 		s.instantane = i.id
@@ -73,6 +76,7 @@ function Raid.Noter (lettre, champs)
 	s.n = s.n + 1
 	-- une soirée de guilde (pas un essai hors groupe) : son rapport part au site par le bridge
 	if EnGuilde() then s.guilde = true end
+	if #s.evenements == 0 and EnSuivi() then s.suivi = true end
 	local e = { lettre = lettre, id = s.ml .. "/" .. s.debut .. "/" .. s.n, t = time() }
 	for k, v in pairs(champs or {}) do e[k] = v end
 	s.evenements[#s.evenements + 1] = e

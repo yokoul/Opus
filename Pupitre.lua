@@ -74,6 +74,11 @@ local function Etat ()
 		end
 		return "ouverte", "Ouverte · " .. Duree(time() - o.debut), nil
 	end
+	if Raid.db.suivi then
+		local s, n = Raid.db.soiree, 0
+		for _, e in ipairs(s and s.suivi and s.evenements or {}) do if e.lettre == "A" then n = n + 1 end end
+		return "proposee", "Suivie · " .. Duree(time() - Raid.db.suivi.debut), string.format("Opus ne mène pas le butin · %d objet%s noté%s pour la guilde", n, n > 1 and "s" or "", n > 1 and "s" or "")
+	end
 	if not IsInGroup() then return "fermee", "Fermée", "hors groupe" end
 	if part and part >= Raid.Seuil() then return "proposee", "Raid de guilde : à ouvrir", string.format("%d sur %d de la guilde", guilde, taille) end
 	return "fermee", "Fermée", part and string.format("pas un raid de guilde : %d sur %d (il en faut %d %%)", guilde, taille, Raid.Seuil() * 100) or nil
@@ -216,6 +221,16 @@ local function Construire ()
 	end)
 	f.ouvrir:SetScript("OnLeave", GameTooltip_Hide)
 	f.ouvrir:SetMotionScriptsWhileDisabled(true)
+	-- en raid d'alliance (pas assez de la guilde pour une soirée) : suivre, à côté d'« Ouvrir » grisé de fait
+	f.suivre = ch.BoutonSecond(f, "Suivre", function () Raid.Suivre() Pupitre.Rafraichir() end)
+	f.suivre:SetPoint("LEFT", f.ouvrir, "RIGHT", 8, 0)
+	f.suivre:SetScript("OnEnter", function (self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Suivre la soirée", 1, 1, 1)
+		GameTooltip:AddLine("Pour un raid où Opus ne mène pas le butin (alliance, autre système) : ce que les membres de la guilde reçoivent est noté pour le site, sans annonce ni fenêtre chez personne. Un seul membre suit la soirée.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	f.suivre:SetScript("OnLeave", GameTooltip_Hide)
 
 	local function Icone (icone, titre, texte, clic)
 		local b = CreateFrame("Button", nil, f)
@@ -336,9 +351,13 @@ function Pupitre.Rafraichir ()
 
 	-- les gestes : ouvrir quand c'est possible ; les icônes à droite, fermer la soirée en premier quand elle est ouverte
 	local mene = Raid.PeutMenerSoiree()
-	f.ouvrir:SetShown(not o)
+	local suivi = Raid.db.suivi
+	f.ouvrir:SetShown(not o and not suivi)
 	Activer(f.ouvrir, mene and IsInGroup() and not (Raid.AncienActif and Raid.AncienActif()))
-	f.fermerSoiree:SetShown(o ~= nil)
+	-- pas un raid de guilde (alliance) : la soirée ne s'ouvre pas, mais elle se suit
+	local part = Raid.PartGuilde()
+	f.suivre:SetShown(not o and not suivi and IsInGroup() and mene and part ~= nil and part < Raid.Seuil())
+	f.fermerSoiree:SetShown(o ~= nil or suivi ~= nil)
 	Activer(f.fermerSoiree, mene)
 	f.fermerSoiree.raison = "Fermer la soirée : " .. Raid.QUI_MENE .. "."
 	Activer(f.bridge, Raid.PeutGerer() and neuf)
