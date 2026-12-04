@@ -87,6 +87,7 @@ function Raid.RecevoirAnnonce (ml, c)
 			-- le même résultat, redit après le rechargement de quelqu'un : rien de neuf, pas de banderole
 			if a.finie and a.etat == (c[3] or "") and a.attributaire == (c[4] or "") then return end
 			a.avant = a.etat            -- d'où vient le résultat : délai sans objection, vote, Suicide King
+			if c[7] == "d" then a.avant = "trancher" end     -- ou décidé par les officiers, même en plein vote
 			a.etat, a.attributaire = c[3] or "", c[4] or ""
 			-- un résultat repris (rechargement) n'a pas à sortir de banderole
 			if a.etat ~= "trancher" then a.finie = GetTime() - (a.resync and 30 or 0) end

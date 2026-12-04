@@ -229,7 +229,7 @@ local function EtatObjet (o, presents)
 		return "Suicide King " .. Chrono(a), "cours", (n == 0 and "personne de déclaré" or (n .. " déclaré" .. (n > 1 and "s" or "")))
 			.. (tete and (" · en tête : |cffffffff" .. tete .. "|r") or "")
 	end
-	if a.etat == "trancher" then return "à trancher", "afaire", a.sansVote and "objection, un seul candidat : aux officiers" or "égalité au vote : aux officiers", { "Trancher…", true } end
+	if a.etat == "trancher" then return "à trancher", "afaire", a.sansVote and "objection, pas de vote possible : aux officiers" or "égalité au vote : aux officiers", { "Trancher…", true } end
 	if a.etat == "banque" then return "banque", "neutre", "#" .. a.n .. " » banque de guilde" end
 	local vers = a.etat == "de" and ("désenchantement (" .. (dest or "?") .. ")") or (dest or "?")
 	if a.remis then return "remis", "fait", "#" .. a.n .. " » |cffffffff" .. vers .. "|r" .. (a.remis ~= a.attributaire and (" · remis à " .. a.remis) or "") end

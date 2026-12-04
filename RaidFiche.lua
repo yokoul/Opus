@@ -253,7 +253,7 @@ local function Etat (a, r)
 	if objection then
 		texte = texte .. "|cffff8040objection de " .. table.concat(a.objecteurs, ", ") .. (a.motif and (" (« " .. a.motif .. " »)") or "") .. "|r · "
 	end
-	if a.etat == "trancher" then return texte .. (a.sansVote and "|cffffd100un seul candidat présent : aux officiers de décider|r" or "|cffffd100égalité : aux officiers de trancher|r") end
+	if a.etat == "trancher" then return texte .. (a.sansVote and "|cffffd100pas de vote possible : aux officiers de décider|r" or "|cffffd100égalité : aux officiers de trancher|r") end
 	if a.etat == "delai" or a.etat == "vote" then return texte .. (Raid.EtatAttribution(a):gsub("^#%d+ ", ""):gsub("^.- — ", "")) end
 	return (Raid.EtatAttribution(a):gsub("^#%d+ ", ""))
 end

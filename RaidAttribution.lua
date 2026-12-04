@@ -117,7 +117,8 @@ function Raid.ChaineObjet (lien) return lien and lien:match("item:[%-%d:]+") or 
 -- aux addons du raid (Comm.lua), s'il est chargé
 local function Diffuser (...) if Raid.Diffuser then Raid.Diffuser(...) end end
 -- « 1 » en dernier : un résultat en direct (le renvoi après un rechargement ne le met pas)
-Raid.DiffuserAttribution = function (a) Diffuser("R", a.n, a.etat, a.attributaire or "", a.id or "", "1") end
+-- « d » ensuite : tranché par les officiers (Raid.Decider), pour que le volet ne dise pas « après le vote »
+Raid.DiffuserAttribution = function (a) Diffuser("R", a.n, a.etat, a.attributaire or "", a.id or "", "1", a.tranche and "d" or "") end
 
 local function Attribuer (a, nom, voie, comment)
 	a.etat, a.attributaire = "attribue", nom
@@ -352,10 +353,12 @@ local function Objecter (a, nom, motif)
 	-- Un seul candidat présent : un vote n'aurait qu'un choix. L'objection dit autre chose (il a déjà beaucoup reçu ce
 	-- soir, le reroll d'untel en ferait meilleur usage…) : aux officiers de décider, à lui, à un autre présent, en
 	-- Suicide King ou au désenchantement, avec un motif.
-	if #a.choix <= 1 then
+	-- Pareil quand tous les présents sont candidats : personne pour voter (un essai à deux, un petit groupe).
+	if #a.choix <= 1 or a.nElecteurs == 0 then
 		a.etat, a.fin, a.sansVote = "trancher", nil, true
 		Raid.DiffuserAttribution(a)
-		Raid.Annoncer(string.format("#%d objection de %s%s : un seul candidat présent, les officiers décident.", a.n, nom, a.motif and (" (« " .. a.motif .. " »)") or ""))
+		Raid.Annoncer(string.format("#%d objection de %s%s : %s, les officiers décident.", a.n, nom, a.motif and (" (« " .. a.motif .. " »)") or "",
+			#a.choix <= 1 and "un seul candidat présent" or "tous les présents sont candidats, personne pour voter"))
 		Rafraichir()
 		if Raid.OuvrirDecision then Raid.OuvrirDecision(a) end
 		return
@@ -504,6 +507,7 @@ function Raid.Decider (a, nom, voie, motif)
 	if motif == "" then Msg("une décision demande un motif.") return false end
 	Raid.Noter("D", { proposition = a.evenementO, attributaire = nom or "", officier = Raid.MonNom(), motif = motif })
 	a.decision = true               -- une décision s'annonce toujours avec son motif
+	a.tranche = true
 	if voie == "wish" and nom and not (a.candidats and a.candidats[nom]) then
 		-- à un présent qui ne l'avait pas en liste : un partage du butin (voie « partage » : ses compteurs repartent de
 		-- zéro, le candidat qui ne reçoit pas n'y perd rien)

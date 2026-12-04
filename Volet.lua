@@ -878,7 +878,7 @@ local function Decrire (a)
 		if a.candidat or Contient(a.choix, moi) or a.propose == moi then
 			Appel("info", { sous = Signe("Sablier") .. (egalite and "Égalité" or "Objection") .. " · les officiers décident",
 				explication = { egalite and "Le vote n'a pas départagé les candidats : les officiers décident, avec un motif."
-					or "Une objection, et un seul candidat présent : pas de vote, les officiers décident, avec un motif." } })
+					or "Une objection, et pas de vote possible (un seul candidat présent, ou personne pour voter hors candidats) : les officiers décident, avec un motif." } })
 		end
 	else
 		-- tranché : attribué, désenchanté, banque
@@ -1113,7 +1113,7 @@ local function DecrireObjet (o, presents)
 	-- une égalité au vote : une banderole pour trancher, même volet fermé
 	if a and a.etat == "trancher" then
 		d.appel = { genre = "decision", objet = d.objet, sous = a.sansVote and "Objection · aux officiers de décider" or "Égalité au vote · à trancher",
-			explication = { a.sansVote and "Objection, et un seul candidat présent : pas de vote. Les officiers décident (lui, un autre présent, Suicide King ou désenchantement), avec un motif."
+			explication = { a.sansVote and "Objection, et pas de vote possible (un seul candidat présent, ou personne pour voter hors candidats). Les officiers décident (lui, un autre présent, Suicide King ou désenchantement), avec un motif."
 				or "Le vote n'a pas départagé les candidats : les officiers décident, avec un motif." },
 			boutons = { { texte = "TRANCHER…", principal = true, clic = function () Raid.OuvrirDecision(a) Accrocher() end } } }
 	end
