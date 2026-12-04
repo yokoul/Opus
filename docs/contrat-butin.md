@@ -127,7 +127,13 @@ Dans un raid où Opus ne mène pas le butin (à 40 en alliance, sur un autre sys
 (`/opus raid suivre`, ou « Suivre » au pupitre). L'addon n'annonce rien, n'envoie rien aux autres addons et n'ouvre
 aucune fenêtre : il lit le chat de butin et note, pour chaque objet épique (ou d'une liste de l'instantané importé) reçu
 par un membre de la guilde, un `T` (présents : les membres de la guilde dans le raid) puis un `A` de voie `suivi`. Ni
-proposition, ni remise, ni écart. Un seul membre suit la soirée.
+proposition, ni remise, ni écart.
+
+Un seul membre suit la soirée : celui qui suit le dit aux addons de la guilde (message `F`, sans rien afficher), et un
+second suivi est refusé ; si deux membres cliquent ensemble, le plus récent s'arrête. Si deux rapports de la même
+soirée arrivent quand même au site (deux bridges), il ne compte qu'une fois le même objet au même joueur à moins d'un
+quart d'heure d'écart, et une seule soirée pour deux rapports qui se chevauchent. Le même rapport reçu plusieurs fois
+ne change rien : chaque événement est gardé par son identifiant.
 
 Côté site, une attribution `suivi` compte comme un objet reçu (liste de souhaits, historique) et remet les compteurs
 du servi à zéro si l'objet était dans sa liste ; elle ne fait perdre de prio à personne et ne touche pas la liste

@@ -105,6 +105,30 @@ local function Recevoir_G (de, c)
 	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
 end
 
+-- La soirée suivie (Raid.Suivre) : qui la suit le dit aux addons de la guilde, sans rien afficher chez personne, pour
+-- qu'un second membre ne la suive pas aussi (deux suivis feraient deux rapports des mêmes objets).
+--   F;x;début;1        je suis la soirée depuis « début » (0 : je ne la suis plus) ; « x » : ignoré des versions d'avant
+function Raid.DireSuivi ()
+	local s = Raid.db and Raid.db.suivi
+	return Envoyer(table.concat({ "F", "x", s and s.debut or 0 }, FS))
+end
+local function Recevoir_F (de, c)
+	local debut = tonumber(c[3]) or 0
+	if debut == 0 then
+		if Raid.suiviPar and Raid.suiviPar.par == de then Raid.suiviPar = nil end
+		return
+	end
+	Raid.suiviPar = { par = de, debut = debut, vu = GetTime() }
+	-- deux membres ont cliqué en même temps : le premier garde le suivi, l'autre s'arrête (le site écarte les doublons
+	-- de ce qu'il aurait déjà noté)
+	local mien = Raid.db.suivi
+	if mien and (debut < mien.debut or (debut == mien.debut and de < Raid.MonNom())) then
+		Raid.ArreterSuivi(de .. " suit déjà la soirée")
+	elseif mien then
+		Raid.DireSuivi()
+	end
+end
+
 -- chez le maître du butin : une demande d'un chef du raid ou d'un officier de la guilde
 local function EstChef (nom)
 	if IsInRaid() then
@@ -154,6 +178,14 @@ local function DireBientot ()
 	C_Timer.After(3, function () diffusion = nil Raid.DiffuserSoiree() end)
 end
 Raid.Ecoute("GROUP_ROSTER_UPDATE", function () if IsInGroup() and Raid.MaitreButin() == Raid.MonNom() then DireBientot() end end)
+-- qui suit la soirée le redit quand le groupe change, pour ceux qui arrivent
+local suiviBientot
+Raid.Ecoute("GROUP_ROSTER_UPDATE", function ()
+	if not IsInGroup() then Raid.suiviPar = nil return end
+	if suiviBientot or not (Raid.db and Raid.db.suivi) then return end
+	suiviBientot = true
+	C_Timer.After(5, function () suiviBientot = nil if Raid.db.suivi and IsInGroup() then Raid.DireSuivi() end end)
+end)
 -- Le maître du butin change pendant qu'un tour tourne : le tour reste chez l'ancien (ses minuteurs, son décompte, sa
 -- liste Suicide King), qui ne peut plus donner depuis le corps. On le dit haut et fort, à lui et à qui mène le raid.
 local mlConnu
@@ -234,6 +266,7 @@ Raid.Ecoute("CHAT_MSG_ADDON", function (prefixe, message, canal, expediteur)
 		-- une seule réponse pour plusieurs demandes rapprochées (tout le raid qui entre dans l'instance)
 		if de ~= moi and Raid.MaitreButin() == moi then DireBientot() end
 		if de ~= moi and #Raid.attributions > 0 and Raid.RenvoyerEtat then Raid.RenvoyerEtat() end
+		if de ~= moi and Raid.db.suivi then Raid.DireSuivi() end
 		return
 	end
 	-- ce qu'un joueur porte, dit par lui (RaidEquipement.lua)
@@ -241,6 +274,8 @@ Raid.Ecoute("CHAT_MSG_ADDON", function (prefixe, message, canal, expediteur)
 		if de ~= moi and Raid.RecevoirEquipement then Raid.RecevoirEquipement(de, c[3]) end
 		return
 	end
+	-- la soirée suivie : qui la suit (d'un membre de la guilde seulement)
+	if c[1] == "F" then if de ~= moi and m then Recevoir_F(de, c) end return end
 	-- la soirée partagée
 	if c[1] == "G" then if de ~= moi then Recevoir_G(de, c) end return end
 	if c[1] == "H" then if de ~= moi then Recevoir_H(de, m, c) end return end

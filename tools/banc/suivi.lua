@@ -63,7 +63,13 @@ local function Attributions () local t = {} for _, e in ipairs(Raid.db.soiree an
 Verifie("pas un raid de guilde : la soirée ne s'ouvre pas", Raid.OuvrirSoiree() == false)
 Butin("Seliane Dor", 500)
 Verifie("sans suivi, rien n'est noté", Raid.db.soiree == nil)
-Verifie("suivre", Raid.Suivre() == true)
+local function Addon (texte, de) for _, f in ipairs(ecoutes.CHAT_MSG_ADDON) do f("OpusRaid", texte, "RAID", de) end end
+Addon("F;x;1800000500", "Seliane Dor")
+Verifie("Seliane suit déjà : un second suivi est refusé", Raid.Suivre() == false and Raid.db.suivi == nil)
+Addon("F;x;0", "Seliane Dor")
+Verifie("elle arrête : suivre", Raid.Suivre() == true)
+Verifie("le suivi est dit aux addons de la guilde, d'un seul message discret", envoyes == 1 and dits == 0)
+envoyes = 0
 Butin("Seliane Dor", 500)            -- une des nôtres, épique
 Butin("Karn Vide", 501)              -- un allié
 Butin("Basara", 502)                 -- l'allié « Basara Autre », homonyme d'un membre absent
@@ -72,8 +78,14 @@ Butin(nil, 504)                      -- moi
 Verifie("noté : les deux objets épiques de la guilde, rien des alliés ni du bleu (" .. Attributions() .. ")", Attributions() == "Seliane Dor:suivi Moi Meme:suivi")
 local t = Raid.db.soiree.evenements[1]
 Verifie("présents : les membres de la guilde seulement", #t.presents == 2)
-Verifie("rien d'annoncé au raid, aucun message d'addon", dits == 0 and envoyes == 0)
+Verifie("rien d'annoncé au raid, aucun message d'addon pour les objets", dits == 0 and envoyes == 0)
 Verifie("Opus n'est pas actif comme système de butin", Raid.Actif() == false)
+-- deux membres ont cliqué en même temps : le plus ancien garde le suivi
+Addon("F;x;" .. (Raid.db.suivi.debut - 5), "Seliane Dor")
+Verifie("suivi simultané : le plus récent des deux s'arrête de lui-même", Raid.db.suivi == nil)
+Addon("F;x;0", "Seliane Dor")
+envoyes = 0
+Raid.Suivre()
 Raid.FermerSoiree()
 Verifie("suivi terminé, rapport déposé, sans écart « pas remis »", Raid.db.suivi == nil and Raid.db.rapport and Raid.db.rapport.chaine:find("suivi") and not Raid.db.rapport.chaine:find("pas_remis"))
 print(echecs == 0 and "TOUT PASSE" or (echecs .. " ÉCHEC(S)"))

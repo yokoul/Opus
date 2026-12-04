@@ -391,7 +391,15 @@ function Raid.Suivre ()
 	if not IsInRaid() and not IsInGroup() then Raid.Msg("une soirée se suit en raid.") return false end
 	if Raid.db.ouverte then Raid.Msg("une soirée de guilde est ouverte : Opus y mène déjà le butin et note tout.") return false end
 	if Raid.db.suivi then Raid.Msg("la soirée est déjà suivie.") return false end
+	-- un seul suivi par soirée : un autre membre du raid la suit déjà (il l'a dit aux addons de la guilde, message F)
+	local autre = Raid.suiviPar
+	local presents = Raid.Presents and Raid.Presents()
+	if autre and GetTime() - autre.vu < 4 * 3600 and (not presents or presents[autre.par]) then
+		Raid.Msg(autre.par .. " suit déjà cette soirée : un seul suivi suffit (deux feraient deux rapports).")
+		return false
+	end
 	Raid.db.suivi = { debut = time(), par = Raid.MonNom() }
+	if Raid.DireSuivi then Raid.DireSuivi() end
 	Raid.AvertirRapport()
 	Raid.Msg("soirée suivie : Opus note ce que les membres de la guilde reçoivent (objets épiques, et ceux des listes), sans rien annoncer ni mener. Un seul membre suit la soirée. Pour finir : /opus raid fermer.")
 	if Opus.Rafraichir then Opus.Rafraichir() end
@@ -402,6 +410,7 @@ end
 function Raid.ArreterSuivi (pourquoi)
 	if not Raid.db.suivi then return false end
 	Raid.db.suivi = nil
+	if Raid.DireSuivi then Raid.DireSuivi() end
 	if Raid.Deposer then Raid.Deposer() end
 	local s = Raid.db.soiree
 	local n = 0
