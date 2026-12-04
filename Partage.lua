@@ -661,4 +661,9 @@ Opus.Commande("bridge", "bridge", "qui, en ligne, fait tourner le client opus-br
 	if n == 0 then Msg("aucun membre en ligne ne fait tourner le client opus-bridge : une envie de donjon n'ira sur Discord que quand l'un d'eux se connectera.")
 	else Msg(("%d membre(s) en ligne avec le client opus-bridge : %s."):format(n, table.concat(noms, ", "))) end
 	Msg("ton client : " .. (Opus.BridgeActif() and "en marche." or "pas vu (flux absent ou vieux de plus de douze heures à ta connexion)."))
+	-- le compte du site (un client qui lui a parlé dans les dix minutes), tel que ton client l'a écrit en dernier
+	local f = OpusBridgeFeed
+	if type(f) == "table" and tonumber(f.bridges) and tonumber(f.recu) then
+		Msg(("d'après le site, au relevé de %s : %d client(s) actif(s) dans la guilde."):format(date("%H:%M", tonumber(f.recu)), tonumber(f.bridges)))
+	end
 end)
