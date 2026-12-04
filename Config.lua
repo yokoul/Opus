@@ -144,7 +144,9 @@ end
 -- enregistre une modification locale : nouvelle version, partagée aux membres
 function Opus.EnregistrerConfig (c)
 	if not Opus.PeutConfigurer() then Opus.Msg("seuls le chef et les officiers modifient la grille.") return end
-	c.version = time()
+	-- toujours après la version connue, même si l'horloge de ce poste retarde sur celle du dernier auteur
+	local ancienne = Opus.db.configs[NomGuilde()]
+	c.version = math.max(time(), (ancienne and ancienne.version or 0) + 1, (c.version or 0) + 1)
 	c.par = Opus.MonNom()
 	Opus.db.configs[NomGuilde()] = c
 	Opus.AppliquerConfig()

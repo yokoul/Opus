@@ -93,7 +93,8 @@ function Opus.Fiche ()
 		DEFAULT_CHAT_FRAME:AddMessage(("  |cffffd100%s|r : %s ; or %d po/j"):format(Opus.GRADES[rang].nom,
 			#oui > 0 and table.concat(oui, ", ") or "écouter et parler seulement", a.or_))
 		local onglets = {}
-		for t, o in ipairs(a.onglets) do onglets[#onglets + 1] = Opus.ONGLETS[t] .. " " .. Onglet(o) end
+		-- (une grille partie de l'état du jeu n'a pas forcément d'onglets, ni de nom pour chacun)
+		for t, o in ipairs(a.onglets or {}) do onglets[#onglets + 1] = (Opus.ONGLETS[t] or ("onglet " .. t)) .. " " .. Onglet(o) end
 		DEFAULT_CHAT_FRAME:AddMessage("    |cffaaaaaa" .. table.concat(onglets, " · ") .. "|r")
 	end
 end

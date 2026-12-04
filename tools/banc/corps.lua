@@ -1,0 +1,82 @@
+-- le vrai RaidButin.lua : deux exemplaires du même objet sur un corps
+dofile((arg[0]:gsub("[^/]*$", "")) .. "wow.lua")
+local dossier = arg[1]
+time = os.time date = os.date unpack = table.unpack tinsert = table.insert
+strtrim = function (s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+wipe = function (t) for k in pairs(t) do t[k] = nil end return t end
+IsInRaid = function () return true end IsInGroup = function () return true end
+StaticPopupDialogs = {} SlashCmdList = {} UISpecialFrames = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function (_, s) end }
+GetLootMethod = function () return "master", nil, 1 end
+UnitIsUnit = function () return true end UnitName = function () return "Illustre Inconnu" end
+GetNumGroupMembers = function () return 3 end
+GetRaidRosterInfo = function (n) return ({ "Illustre Inconnu", "Seliane Dor", "Brannok Fer" })[n], 0 end
+local function Lien (id) return "|cffa335ee|Hitem:" .. id .. "::::::::60:::::|h[Objet " .. id .. "]|h|r" end
+local corps = {}
+GetNumLootItems = function () return #corps end
+GetLootSlotLink = function (s) return corps[s] and Lien(corps[s]) end
+GetLootSlotInfo = function (s) return "icone", "Objet " .. tostring(corps[s]), 1, nil, 4 end
+GetLootSourceInfo = function () return "Creature-0-1" end
+GetLootThreshold = function () return 4 end
+local dons = {}
+GetMasterLootCandidate = function (slot, i) return ({ "Illustre", "Seliane", "Brannok" })[i] end
+GiveMasterLoot = function (slot, i) dons[#dons + 1] = { slot = slot, a = ({ "Illustre Inconnu", "Seliane Dor", "Brannok Fer" })[i] } end
+local Opus = {}
+local ecoutes = {}
+function Opus.Ecoute (e, f) ecoutes[e] = ecoutes[e] or {} table.insert(ecoutes[e], f) end
+function Opus.Commande () end function Opus.Msg () end function Opus.Rafraichir () end
+function Opus.Court (n) return (n:gsub("%-", " ")) end
+function Opus.MonNom () return "Illustre Inconnu" end
+local NOMS = { Illustre = "Illustre Inconnu", Seliane = "Seliane Dor", Brannok = "Brannok Fer" }
+function Opus.Identifier (n) local c = NOMS[n] or n return { nom = c, grade = 2 } end
+function Opus.Membres () return {} end
+function Opus.PeutConfigurer () return true end
+OpusDB = { raid = {} }
+local function Charger (f) assert(loadfile(dossier .. "/" .. f))("Opus", Opus) end
+Charger("Raid.lua")
+local Raid = Opus.Raid
+for _, f in ipairs(ecoutes.ADDON_LOADED or {}) do f("Opus") end
+Raid.db = OpusDB.raid
+Raid.db.droits = { tous = true }
+Raid.db.ouverte = { debut = 1 }
+Raid.MembresDuRaid = function () return { { nom = "Illustre Inconnu", sur = true }, { nom = "Seliane Dor", sur = true }, { nom = "Brannok Fer", sur = true } } end
+Raid.Annoncer = function () end Raid.AncienActif = function () return false end Raid.Figurant = function () return false end
+Raid.LienDe = Lien Raid.LienAJour = function (l) return l end Raid.TexteAnnonce = function (l) return l end
+Raid.PrioriserObjets = function () end Raid.Prioriser = function () end
+local remises = {}
+Raid.Remettre = function (a, dest, mode) a.remis = dest remises[#remises + 1] = a.n .. ">" .. dest end
+Raid.db.instantane = { id = "raid-1", taille = 5, poids = { perso = 50, perdues = 25, dernier = 15, gain = 10 },
+	joueurs = { ["Seliane Dor"] = { perdues = 0, dernier = 0, gain = 0 }, ["Brannok Fer"] = { perdues = 0, dernier = 0, gain = 0 } },
+	souhaits = { [100] = { { nom = "Seliane Dor", rang = 1 }, { nom = "Brannok Fer", rang = 2 } } }, sk = {}, de = {} }
+for _, f in ipairs({ "RaidScore.lua", "RaidAttribution.lua", "RaidSuicideKing.lua" }) do Charger(f) end
+local ok, err = pcall(Charger, "RaidButin.lua")
+if not ok then print("chargement :", err) os.exit(1) end
+Raid.MontrerButin = function () end
+local function Ev (e, ...) for _, f in ipairs(ecoutes[e] or {}) do f(...) end end
+local echecs = 0
+local function Verifie (quoi, ok) print((ok and "  ok   " or "  ÉCHEC ") .. quoi) if not ok then echecs = echecs + 1 end end
+
+corps = { 100, 100, 300 }
+Ev("LOOT_OPENED")
+local objets = Raid.ObjetsDuCorps()
+Verifie("trois lignes pour trois objets, dont deux identiques (" .. #objets .. ")", #objets == 3)
+Verifie("chacun son emplacement", objets[1].slot == 1 and objets[2].slot == 2)
+-- on annonce le premier ; le délai passe ; il est donné
+local a = Raid.Lancer(objets[1]) objets[1].attribution = a
+Avancer(181)
+Verifie("attribué à Seliane", a.etat == "attribue" and a.attributaire == "Seliane Dor")
+Raid.RafraichirButin()
+Verifie("donné une fois, depuis l'emplacement 1, à Seliane (prénom seul dans le menu du jeu)", #dons == 1 and dons[1].slot == 1 and dons[1].a == "Seliane Dor")
+Ev("LOOT_SLOT_CLEARED", 1)
+Verifie("remise notée", a.donne and remises[1] == "1>Seliane Dor")
+-- le corps se referme et se rouvre : il reste l'autre exemplaire et le troisième objet
+Ev("LOOT_CLOSED")
+corps = { [2] = 100, [3] = 300 }
+GetNumLootItems = function () return 3 end
+Ev("LOOT_OPENED")
+Raid.RafraichirButin()
+Verifie("le second exemplaire ne part pas tout seul au premier gagnant (" .. #dons .. " don)", #dons == 1)
+local libre = 0
+for _, o in ipairs(Raid.ObjetsDuCorps()) do if o.id == 100 and not o.attribution then libre = libre + 1 end end
+Verifie("il attend son annonce", libre == 1)
+print(echecs == 0 and "TOUT PASSE" or (echecs .. " ÉCHEC(S)"))

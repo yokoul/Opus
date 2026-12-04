@@ -62,6 +62,8 @@ end
 -- ses propres personnages : ceux de la guilde qui se sont connectés sur ce compte
 local function MesPersos ()
 	local guilde, liste = GetGuildInfo("player"), {}
+	-- guilde ou roster pas encore connus (les premières secondes) : rien à dire, et surtout rien à retirer de la liste
+	if not guilde or (GetNumGuildMembers() or 0) == 0 then return liste end
 	local mien = Opus.db.mesPersos[guilde] or {}
 	Opus.db.mesPersos[guilde] = mien
 	mien[Opus.MonNom()] = true

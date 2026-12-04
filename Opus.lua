@@ -2,7 +2,7 @@
 local ADDON, Opus = ...
 _G.Opus = Opus
 Opus.version = "0.33.0"
-Opus.build = "0.33.0-15"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.build = "0.33.0-16"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
@@ -100,8 +100,23 @@ function Opus.Membres ()
 	return liste
 end
 
+-- La même liste, gardée pour les recherches par nom (Identifier, MonNom, TrouverMembre), appelées des dizaines de
+-- fois par seconde en raid : relue quand le jeu annonce un roster changé, et au plus tard après quelques secondes.
+-- À ne pas modifier : qui veut y écrire (Essais, PageGroupe) prend Opus.Membres(), une liste à lui.
+local connus, connusA
+local function Connus ()
+	local maintenant = GetTime()
+	if not connus or maintenant - connusA > 5 then
+		connus, connusA = Opus.Membres(), maintenant
+		-- roster pas encore chargé : on ne garde pas une liste vide
+		if #connus == 0 then local vide = connus connus = nil return vide end
+	end
+	return connus
+end
+function Opus.OublierMembres () connus = nil end
+
 function Opus.TrouverMembre (nom)
-	for _, m in ipairs(Opus.Membres()) do
+	for _, m in ipairs(Connus()) do
 		if m.nom == nom or m.complet == nom then return m end
 	end
 	return nil
@@ -109,10 +124,13 @@ end
 
 -- Son propre nom tel que le roster l'écrit (« Prénom Nom » sur Forever) : UnitName ne donne pas toujours le nom de
 -- famille, alors on se retrouve par le GUID du personnage, le même dans le roster.
+local monNom
 function Opus.MonNom ()
+	if monNom then return monNom end
 	local guid = UnitGUID("player")
-	for _, m in ipairs(Opus.Membres()) do
-		if guid and m.guid == guid then return m.nom end
+	for _, m in ipairs(Connus()) do
+		-- trouvé dans le roster : il ne changera plus de la session
+		if guid and m.guid == guid then monNom = m.nom return m.nom end
 	end
 	local prenom, famille = UnitName("player")
 	return Opus.Court(famille and famille ~= "" and (prenom .. "-" .. famille) or prenom)
@@ -140,7 +158,7 @@ function Opus.Identifier (nom, expediteur)
 	local court = Opus.Court(nom)
 	if not court or court == "" then return nil end
 	local bas = court:lower()
-	local membres, tous, enLigne = Opus.Membres(), {}, {}
+	local membres, tous, enLigne = Connus(), {}, {}
 	for _, m in ipairs(membres) do
 		if m.nom == court or m.nom:lower() == bas then return m end
 	end
@@ -178,9 +196,16 @@ function Opus.Ecoute (evenement, f)
 end
 
 Opus.cadre = CreateFrame("Frame")
+-- chaque abonné à part : l'erreur de l'un (dite par le jeu comme d'habitude) ne prive pas les suivants de l'événement
 Opus.cadre:SetScript("OnEvent", function (_, evenement, ...)
-	for _, f in ipairs(abonnes[evenement] or {}) do f(...) end
+	for _, f in ipairs(abonnes[evenement] or {}) do
+		local ok, err = pcall(f, ...)
+		if not ok and geterrorhandler then geterrorhandler()(err) end
+	end
 end)
+-- les premiers abonnés : le roster gardé s'oublie avant que les autres ne le relisent
+Opus.Ecoute("GUILD_ROSTER_UPDATE", function () connus = nil end)
+Opus.Ecoute("PLAYER_GUILD_UPDATE", function () connus, monNom = nil, nil end)
 
 -- une action refusée par le jeu (le message « Opus a été bloqué… ») : le jeu ne dit pas laquelle. On la note, avec ce
 -- qui était ouvert, dans OpusDB.diagBloque (les 10 dernières), et on la dit une fois dans la discussion : /opus diagbloque

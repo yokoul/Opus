@@ -86,7 +86,10 @@ end
 -- Les membres du raid (ou du groupe, pour les essais), par leur nom complet : le jeu peut n'y mettre que le prénom,
 -- qu'on résout par la guilde comme un expéditeur (un prénom porté par plusieurs membres en ligne reste tel quel,
 -- signalé à part).
+local duRaid, duRaidA
 function Raid.MembresDuRaid ()
+	-- relu au plus une fois par seconde (les fenêtres le demandent à chaque rafraîchissement), et dès que le groupe change
+	if duRaid and GetTime() - duRaidA < 1 then return duRaid end
 	local liste = {}
 	local function Ajouter (nom)
 		if not nom then return end
@@ -101,8 +104,11 @@ function Raid.MembresDuRaid ()
 			if prenom then Ajouter(famille and famille ~= "" and (prenom .. "-" .. famille) or prenom) end
 		end
 	end
+	duRaid, duRaidA = liste, GetTime()
 	return liste
 end
+-- appelé par Raid.lua, premier abonné aux changements de groupe et de roster : les autres relisent du frais
+function Raid.OublierRaid () duRaid = nil end
 
 -- l'instantané face au raid : ses joueurs absents, les membres du raid sans wishlist, les noms que l'on ne tranche pas
 function Raid.FaceAuRaid (i)

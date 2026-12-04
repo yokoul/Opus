@@ -276,6 +276,8 @@ local function RecevoirConfig (genre, champs, expediteur)
 	enCours[version] = nil
 	local locale = Opus.Config()
 	if not locale or version <= (locale.version or 0) then return end
+	-- une version « dans le futur » (horloge déréglée) bloquerait ensuite toute modification chez tout le monde
+	if version > time() + 86400 then return end
 	local auteur = r.par and Opus.TrouverMembre(r.par)
 	if not auteur or not Opus.PeutConfigurer(auteur.grade) then return end
 	if r.restriction then r.restriction.coupeRep, r.restriction.coupeOr = r.coupeRep ~= false, r.coupeOr ~= false end
@@ -419,7 +421,8 @@ local function Recevoir (texte, expediteur, canal)
 		if Opus.PublierPersos then C_Timer.After(10 + math.random() * 20, Opus.PublierPersos) end
 		return
 	elseif genre == "Q" then
-		if c ~= maDemande then Demande(tonumber(a) or 0, tonumber(b) or 0, c) end
+		-- (sans identifiant : un message abîmé ou d'une autre version, on ne peut pas y répondre)
+		if c and c ~= "" and c ~= maDemande then Demande(tonumber(a) or 0, tonumber(b) or 0, c) end
 		return
 	elseif genre == "P" then
 		if propositions[a] then propositions[a]:Cancel() propositions[a] = nil end

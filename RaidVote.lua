@@ -15,6 +15,25 @@ local function Trouver (ml, n)
 	for _, a in ipairs(Raid.annonces) do if a.ml == ml and a.n == n then return a end end
 end
 
+-- Un tour dont la fin est passée depuis un moment sans que son résultat arrive (maître du butin déconnecté ou changé,
+-- message perdu pendant un écran de chargement) : l'annonce s'en va, au lieu de rester à « 0:00 » jusqu'au /reload.
+local PERDUE = 90
+function Raid.PurgerAnnonces ()
+	local maintenant = GetTime()
+	for k = #Raid.annonces, 1, -1 do
+		local a = Raid.annonces[k]
+		local tourne = a.etat == "delai" or a.etat == "vote" or a.etat == "sk"
+		if not a.finie and tourne and a.fin and maintenant - a.fin > PERDUE then table.remove(Raid.annonces, k) end
+	end
+end
+-- les annonces d'un maître du butin (ou toutes) s'oublient : soirée fermée, groupe quitté
+function Raid.OublierAnnonces (ml)
+	for k = #Raid.annonces, 1, -1 do
+		if not ml or Raid.annonces[k].ml == ml then table.remove(Raid.annonces, k) end
+	end
+	Raid.RafraichirVote()
+end
+
 local function Chrono (a)
 	local reste = math.max(0, math.floor((a.fin or 0) - GetTime()))
 	return string.format("%d:%02d", math.floor(reste / 60), reste % 60)
@@ -234,6 +253,8 @@ function Raid.RecevoirAnnonce (ml, c)
 		elseif genre == "K" then
 			a.declares = Raid.Liste(c[3])
 		elseif genre == "R" then
+			-- le même résultat, redit après le rechargement de quelqu'un : rien de neuf, pas de banderole
+			if a.finie and a.etat == (c[3] or "") and a.attributaire == (c[4] or "") then return end
 			a.avant = a.etat            -- d'où vient le résultat : délai sans objection, vote, Suicide King
 			a.etat, a.attributaire = c[3] or "", c[4] or ""
 			-- un résultat repris (rechargement) n'a pas à sortir de banderole
@@ -244,7 +265,11 @@ function Raid.RecevoirAnnonce (ml, c)
 end
 
 -- comptes à rebours, effacement des résultats, noms d'objets arrivés après coup
-C_Timer.NewTicker(1, function () if #Raid.annonces > 0 then Raid.RafraichirVote() end end)
+C_Timer.NewTicker(1, function ()
+	if #Raid.annonces == 0 then return end
+	Raid.PurgerAnnonces()
+	Raid.RafraichirVote()
+end)
 Raid.Ecoute("GET_ITEM_INFO_RECEIVED", function (id)
 	for _, a in ipairs(Raid.annonces) do
 		if a.id == id and not a.lien:find("|H", 1, true) then a.lien = Raid.LienDe(id) end

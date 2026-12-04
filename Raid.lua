@@ -44,6 +44,9 @@ end
 -- les noms, les membres et les événements : ceux d'Opus
 Raid.Court, Raid.Membres, Raid.MonNom, Raid.Identifier = Opus.Court, Opus.Membres, Opus.MonNom, Opus.Identifier
 Raid.Ecoute = Opus.Ecoute
+-- avant tout autre abonné : la liste gardée des membres du raid (RaidInstantane.lua) s'oublie quand le groupe change
+Raid.Ecoute("GROUP_ROSTER_UPDATE", function () if Raid.OublierRaid then Raid.OublierRaid() end end)
+Raid.Ecoute("GUILD_ROSTER_UPDATE", function () if Raid.OublierRaid then Raid.OublierRaid() end end)
 
 -- Les fenêtres du butin : un cadre sombre à liseré doré (comme les notifications d'Opus), un titre et une croix. Pas le
 -- modèle des fenêtres du jeu : sans portrait, il laisse une bande grise sous le titre et des bords qui dépassent.
@@ -248,6 +251,14 @@ function Raid.MaitreButin ()
 	return m and m.nom or Raid.Court(nom)
 end
 
+-- Le nom d'un joueur tel que la guilde l'écrit, d'après ce que le jeu en donne (souvent le prénom seul, parfois suivi
+-- du royaume) ; à défaut, le nom tel quel.
+function Raid.Nomme (brut)
+	if not brut then return nil end
+	local m = Raid.Identifier(brut, true)
+	return m and m.nom or Raid.Court(brut)
+end
+
 -- « de Rad », « d'Illustre » : la préposition devant un nom
 function Raid.De (nom)
 	nom = tostring(nom or "")
@@ -329,11 +340,15 @@ Raid.Seuil = Seuil
 
 -- Les durées des tours, en secondes : réglables (Réglages, vue « Butin »), elles comptent chez le maître du butin.
 local DUREES = { objection = 180, vote = 120, sk = 60 }
+-- celles de ce poste (ce que règle le menu des réglages), quel que soit le maître du butin
+function Raid.DureeLocale (quoi)
+	local r = Raid.db and Raid.db.reglages
+	return (r and tonumber(r["duree_" .. quoi])) or DUREES[quoi]
+end
 function Raid.Duree (quoi)
 	local ref = Ref()
 	if ref and ref[quoi] then return ref[quoi] end
-	local r = Raid.db and Raid.db.reglages
-	return (r and tonumber(r["duree_" .. quoi])) or DUREES[quoi]
+	return Raid.DureeLocale(quoi)
 end
 -- « 3 min », « 1 min 30 », « 45 s »
 function Raid.TexteDuree (s)
@@ -412,6 +427,13 @@ function Raid.FermerSoiree (pour)
 	if not pour and not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
 	local ml = not pour and Raid.ParLeMaitre()
 	if ml then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("fermer", ml) or false end
+	-- un tour encore ouvert finirait après la fermeture (attribution annoncée, objet donné) : on attend sa fin
+	local tours = Raid.ToursEnCours and Raid.ToursEnCours() or 0
+	if tours > 0 then
+		local raison = string.format("%d tour%s encore en cours : attends la fin, ou clos-le%s (fenêtre du butin)", tours, tours > 1 and "s" or "", tours > 1 and "s" or "")
+		Raid.Msg("|cffff5555la soirée reste ouverte|r : " .. raison .. ".")
+		return false, raison
+	end
 	Raid.db.ouverte = nil
 	if Raid.Deposer then Raid.Deposer() end
 	Raid.Msg("soirée de guilde fermée" .. (pour and (" à la demande " .. Raid.De(pour)) or "") .. ". Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
@@ -438,6 +460,9 @@ function Raid.DemanderFermeture ()
 	if not Raid.db.ouverte then Raid.Msg("aucune soirée ouverte.") return end
 	if not Raid.PeutMenerSoiree() then Raid.Msg("fermer la soirée : " .. Raid.QUI_MENE .. ".") return end
 	-- ce qui reste en plan : des objets attribués pas encore remis
+	-- (avec un autre maître du butin, les tours et les remises sont chez lui : c'est lui qui répondra)
+	local tours = not Raid.ParLeMaitre() and Raid.ToursEnCours and Raid.ToursEnCours() or 0
+	if tours > 0 then Raid.FermerSoiree() return end      -- refusé, avec la raison
 	local reste = Raid.ARemettre and #Raid.ARemettre() or 0
 	local avertir = reste > 0 and string.format("\n\n|cffff8800%d objet%s encore à remettre.|r", reste, reste > 1 and "s" or "") or ""
 	StaticPopup_Show("OPUS_FERMER_SOIREE", avertir)

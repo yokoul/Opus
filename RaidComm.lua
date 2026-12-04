@@ -97,6 +97,8 @@ local function Recevoir_G (de, c)
 		Raid.db.ouverte = nil
 		Msg("soirée de guilde fermée par " .. de .. ", maître du butin.")
 	end
+	-- soirée fermée : ses tours sont finis, même si leur résultat s'est perdu en route
+	if not ouverte and Raid.OublierAnnonces then Raid.OublierAnnonces(de) end
 	if Opus.Rafraichir then Opus.Rafraichir() end
 	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
 end
@@ -158,7 +160,14 @@ Raid.Ecoute("PARTY_LOOT_METHOD_CHANGED", function ()
 		C_Timer.After(2, function () if IsInGroup() then Raid.DemanderEtat() end end)
 	end
 end)
-Raid.Ecoute("GROUP_LEFT", function () Raid.ref = nil end)
+Raid.Ecoute("GROUP_LEFT", function ()
+	Raid.ref = nil
+	if Raid.OublierAnnonces then Raid.OublierAnnonces() end
+end)
+-- on rejoint un groupe en cours de soirée : où en est-elle, quels tours sont ouverts ?
+Raid.Ecoute("GROUP_JOINED", function ()
+	C_Timer.After(3, function () if IsInGroup() and Raid.MaitreButin() ~= Raid.MonNom() then Raid.DemanderEtat() end end)
+end)
 
 -- côté joueur : après un rechargement en groupe, demander l'état de la soirée au maître du butin
 function Raid.DemanderEtat () return Envoyer("Q;0") end
@@ -184,10 +193,9 @@ Raid.Ecoute("CHAT_MSG_ADDON", function (prefixe, message, canal, expediteur)
 	local de = m and m.nom or Raid.Court(expediteur)
 	-- « où en est la soirée ? » : le maître du butin renvoie l'état
 	if c[1] == "Q" then
-		if de ~= moi then
-			Raid.DiffuserSoiree()
-			if #Raid.attributions > 0 and Raid.RenvoyerEtat then Raid.RenvoyerEtat() end
-		end
+		-- une seule réponse pour plusieurs demandes rapprochées (tout le raid qui entre dans l'instance)
+		if de ~= moi and Raid.MaitreButin() == moi then DireBientot() end
+		if de ~= moi and #Raid.attributions > 0 and Raid.RenvoyerEtat then Raid.RenvoyerEtat() end
 		return
 	end
 	-- la soirée partagée
@@ -207,5 +215,8 @@ Raid.Ecoute("CHAT_MSG_ADDON", function (prefixe, message, canal, expediteur)
 	if de == moi and c[1] ~= "S" and c[1] ~= "R" and c[1] ~= "K" then return end
 	-- une annonce ne compte que d'un membre de la guilde : un autre maître du butin n'ouvre rien chez nous
 	if not m then return end
+	-- et, en mode « maître du butin », que de lui : un autre membre n'ouvre pas de tour chez tout le monde
+	local ml = Raid.MaitreButin()
+	if ml and de ~= ml then return end
 	if Raid.RecevoirAnnonce then Raid.RecevoirAnnonce(de, c) end
 end)

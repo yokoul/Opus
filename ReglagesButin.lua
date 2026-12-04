@@ -35,8 +35,13 @@ local function Construire (cadre)
 	local function Ligne (hauteur) y = y - (hauteur or 34) end
 	local function Duree (cle, choix)
 		local m = Opus.Menu(cadre, 160, choix,
-			function () return Raid.Duree(cle) end,
-			function (v) Raid.db.reglages["duree_" .. cle] = v end)
+			-- le réglage de ce poste (il compte quand on est maître du butin) : le menu montre ce qu'il écrit
+			function () return Raid.DureeLocale(cle) end,
+			function (v)
+				Raid.db.reglages["duree_" .. cle] = v
+				-- maître du butin : le raid voit la nouvelle durée tout de suite
+				if Raid.DiffuserSoiree and IsInGroup() then Raid.DiffuserSoiree() end
+			end)
 		m:SetPoint("TOPLEFT", X_CONTROLE, y)
 		return m
 	end

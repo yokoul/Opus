@@ -101,7 +101,7 @@ local function Bulle (self)
 	if g.desc then texte[#texte + 1] = g.desc end
 	local sorties = Opus.SORTIES[g.nom]
 	if sorties then
-		texte[#texte + 1] = ("Essai de %d jours, puis %s."):format(Opus.db.dureeEssai[g.nom] or 14, table.concat(sorties, " ou "))
+		texte[#texte + 1] = ("Essai de %d jours, puis %s."):format(Opus.DureeEssai and Opus.DureeEssai(g.nom) or Opus.db.dureeEssai[g.nom] or 14, table.concat(sorties, " ou "))
 	end
 	if Opus.PeutConfigurer() then texte[#texte + 1] = Opus.Gris("Clic : modifier ce grade.") end
 	return texte

@@ -70,7 +70,7 @@ local attente = {}                  -- [slot] = { a, dest } : donné par le menu
 -- un refus du jeu (gagnant trop loin, pas éligible…), pour réessayer.
 local function ADonner (o)
 	local a = o.attribution
-	return a and corpsOuvert and o.slot and not a.donne and (a.etat == "attribue" or a.etat == "de" or a.etat == "banque")
+	return a and corpsOuvert and o.slot and not a.donne and not a.remis and (a.etat == "attribue" or a.etat == "de" or a.etat == "banque")
 end
 local function Destinataire (a)
 	if a.etat == "banque" then return Raid.Banquier() end
@@ -337,7 +337,8 @@ end)
 local function SlotDe (o)
 	for slot = 1, GetNumLootItems() or 0 do
 		local source = GetLootSourceInfo and GetLootSourceInfo(slot)
-		if ItemID(GetLootSlotLink(slot)) == o.id and source == o.source then return slot end
+		-- son emplacement relevé d'abord : avec deux exemplaires du même objet, chacun le sien
+		if ItemID(GetLootSlotLink(slot)) == o.id and source == o.source and (not o.slot or slot == o.slot) then return slot end
 	end
 end
 
@@ -349,8 +350,9 @@ function Raid.Donner (o)
 	if not slot or not GetMasterLootCandidate or not GiveMasterLoot then return end
 	for i = 1, 40 do
 		local c = GetMasterLootCandidate(slot, i)
-		if c and Raid.Court(c) == dest then
-			attente[slot] = { a = a, dest = dest }
+		-- (le jeu peut ne donner que le prénom : on le résout comme partout, par la guilde)
+		if c and (Raid.Court(c) == dest or Raid.Nomme(c) == dest) then
+			attente[slot] = { a = a, dest = dest, t = GetTime() }
 			GiveMasterLoot(slot, i)
 			return
 		end
@@ -387,7 +389,8 @@ local function DonnerSlot (slot, dest)
 	if not GetMasterLootCandidate or not GiveMasterLoot then return false end
 	for i = 1, 40 do
 		local c = GetMasterLootCandidate(slot, i)
-		if c and Raid.Court(c) == dest then GiveMasterLoot(slot, i) return true end
+		-- (le jeu peut ne donner que le prénom : on le résout comme partout, par la guilde)
+		if c and (Raid.Court(c) == dest or Raid.Nomme(c) == dest) then GiveMasterLoot(slot, i) return true end
 	end
 	return false
 end
@@ -436,7 +439,7 @@ local function Rattacher (releves)
 	local pris = {}
 	for _, o in ipairs(releves) do
 		for _, a in ipairs(Raid.attributions) do
-			if not pris[a] and not a.donne and o.source and a.id == o.id and a.source == o.source then
+			if not pris[a] and not a.donne and not a.remis and o.source and a.id == o.id and a.source == o.source then
 				pris[a], o.attribution = true, a
 				break
 			end
@@ -451,12 +454,18 @@ local function Garder (nouveaux)
 		local a = o.attribution
 		if not a or a.etat == "delai" or a.etat == "vote" or a.etat == "trancher" or a.etat == "sk" then garde[#garde + 1] = o end
 	end
+	-- seules les lignes d'avant se retrouvent, et chacune une seule fois : deux exemplaires du même objet sur un corps
+	-- font deux lignes (sinon le second se fondait dans le premier, puis partait au même gagnant sans annonce)
+	local avant, prises = #garde, {}
 	for _, o in ipairs(nouveaux) do
 		local deja = false
-		for _, g in ipairs(garde) do
-			-- la même attribution, ou le même objet pas encore annoncé : la ligne existe, elle reprend l'emplacement
-			if (o.attribution and g.attribution == o.attribution) or (not o.attribution and not g.attribution and g.lien == o.lien) then
-				deja = true
+		for k = 1, avant do
+			local g = garde[k]
+			-- la même attribution, ou le même objet pas encore annoncé (du même corps, s'il est connu) : la ligne existe,
+			-- elle reprend l'emplacement
+			if not deja and not prises[g] and ((o.attribution and g.attribution == o.attribution)
+				or (not o.attribution and not g.attribution and g.lien == o.lien and (not g.source or not o.source or g.source == o.source))) then
+				deja, prises[g] = true, true
 				g.slot, g.source, g.tente = o.slot or g.slot, o.source or g.source, nil
 			end
 		end
@@ -544,12 +553,19 @@ end)
 Raid.Ecoute("LOOT_SLOT_CLEARED", function (slot)
 	local d = attente[slot]
 	attente[slot] = nil
+	-- un don refusé par le jeu (sacs pleins) ne compte pas si l'objet ne quitte le corps que bien plus tard
+	if d and GetTime() - (d.t or 0) > 10 then d = nil end
+	-- ce qu'on vient de donner est donné, que sa ligne ait gardé cet emplacement ou non
+	if d and d.a and not d.a.donne then
+		d.a.donne = true
+		if not d.a.remis and Raid.Remettre then Raid.Remettre(d.a, d.dest, "maitre") end
+	end
 	for _, o in ipairs(objets) do
 		if o.slot == slot then
-			local a = d and d.a or o.attribution
+			local a = o.attribution
 			if a and (a.etat == "attribue" or a.etat == "de" or a.etat == "banque") then
 				a.donne = true
-				if d and not a.remis and Raid.Remettre then Raid.Remettre(a, d.dest, "maitre") end
+				if d and d.a == a and not a.remis and Raid.Remettre then Raid.Remettre(a, d.dest, "maitre") end
 			end
 			o.slot = nil
 			-- pas encore annoncé : donné par le menu du jeu, ou ramassé ; il n'a plus rien à faire dans la liste
@@ -605,10 +621,17 @@ Raid.Commande("regle", "regle [objet ou nom] [joueur|de|banque]", "les règles f
 	local lien = texte:match("|c%x+|Hitem:.-|h.-|h|r")
 	local quoi, dest
 	if lien then quoi, dest = lien, strtrim((texte:gsub("|c%x+|Hitem:.-|h.-|h|r", "", 1)))
-	else quoi, dest = texte:match("^(.-)%s+(%S+)$") end
+	else
+		-- « Prénom Nom » en fin de texte s'il désigne un membre, sinon le dernier mot
+		local q2, d2 = texte:match("^(.-)%s+(%S+%s+%S+)$")
+		if q2 and q2 ~= "" and Raid.Identifier(d2) then quoi, dest = q2, d2
+		else quoi, dest = texte:match("^(.-)%s+(%S+)$") end
+	end
 	if not quoi or not dest or dest == "" or quoi == "" then Msg("usage : /opus raid regle <objet ou morceau de nom> <joueur|de|banque>") return end
 	local d = dest:lower()
-	dest = (d == "de" or d == "banque" or d == "moi") and d or (dest:sub(1, 1):upper() .. dest:sub(2))
+	-- le joueur tel que la guilde l'écrit (c'est sous ce nom qu'on le cherche parmi les présents)
+	local membre = Raid.Identifier(dest)
+	dest = (d == "de" or d == "banque" or d == "moi") and d or (membre and membre.nom) or (dest:sub(1, 1):upper() .. dest:sub(2))
 	local id = lien and ItemID(lien) or tonumber(quoi)
 	liste[#liste + 1] = id and { id = id, dest = dest } or { motif = quoi:lower(), dest = dest }
 	Msg(string.format("règle ajoutée : %s » %s. Pense au seuil de butin du groupe s'il s'agit d'objets sous l'épique.",

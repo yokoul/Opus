@@ -54,7 +54,8 @@ local function EnCours ()
 	local trancher = 0
 	for _, a in ipairs(Raid.attributions or {}) do if a.etat == "trancher" then trancher = trancher + 1 end end
 	local remettre = Raid.ARemettre and #Raid.ARemettre() or 0
-	return n, pres, reste and string.format("%d:%02d", math.max(0, math.floor(reste / 60)), math.max(0, math.floor(reste % 60))), trancher, remettre
+	if reste then reste = math.max(0, reste) end
+	return n, pres, reste and string.format("%d:%02d", math.floor(reste / 60), math.floor(reste % 60)), trancher, remettre
 end
 
 -- l'état de la soirée : la couleur du témoin, le texte court (replié) et sa raison
@@ -115,6 +116,10 @@ local function Construire ()
 		self:StopMovingOrSizing()
 		local p = Db()
 		p.x, p.y = self:GetLeft(), self:GetTop()
+		-- le jeu vient de l'ancrer au coin d'écran le plus proche : on le rattache par le haut, pour qu'il se replie
+		-- et se déplie sans sauter
+		self:SetUserPlaced(false)
+		Placer()
 	end)
 	-- le panneau du volet, en neuf parts (rien derrière : ses bords sont transparents)
 	ch.NeufParts(f, "Panneau.tga", 512, 256, 42, 39, 14)

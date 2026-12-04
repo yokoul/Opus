@@ -26,9 +26,25 @@ end
 ------------------------------------------------------------------------
 
 -- Une soirée commence à la première annonce, et se termine après 6 heures sans annonce.
-local function Soiree ()
+-- annonce : un objet s'annonce (pas une remise ni un écart, qui suivent la soirée d'où ils viennent). Le journal repart
+-- alors de zéro si ce n'est plus la même soirée : un essai (hors groupe, ou sur un instantané d'essai) avant ou après
+-- la soirée de guilde. Sans cela, l'essai de 19 h 45 partait au site avec le raid de 20 h.
+local function EnGuilde () return Raid.db.ouverte and (IsInRaid() or IsInGroup()) and true or false end
+local function Essai (id) return tostring(id or ""):match("^essai") and true or false end
+local function Autre (s)
+	local i = Raid.db.instantane
+	if #s.evenements > 0 and (s.guilde or false) ~= EnGuilde() then return true end
+	-- le premier objet annoncé avant l'import : la soirée prend l'instantané en route, tant qu'aucun rang n'a bougé
+	if not s.instantane and i and not s.skBouge then
+		s.instantane = i.id
+		wipe(s.sk)
+		for k, nom in ipairs(i.sk or {}) do s.sk[k] = nom end
+	end
+	return #s.evenements > 0 and Essai(s.instantane) ~= Essai(i and i.id)
+end
+local function Soiree (annonce)
 	local s = Raid.db.soiree
-	if not s or time() - (s.derniere or 0) > 6 * 3600 then
+	if not s or time() - (s.derniere or 0) > 6 * 3600 or (annonce and Autre(s)) then
 		local i = Raid.db.instantane
 		local sk = {}
 		for k, nom in ipairs(i and i.sk or {}) do sk[k] = nom end
@@ -41,13 +57,22 @@ local function Soiree ()
 	return s
 end
 
+-- Dans cette soirée-là, sans en ouvrir une autre : pour ce qui la relit après coup (les écarts du rapport).
+function Raid.NoterDans (s, lettre, champs)
+	s.n = s.n + 1
+	local e = { lettre = lettre, id = s.ml .. "/" .. s.debut .. "/" .. s.n, t = time() }
+	for k, v in pairs(champs or {}) do e[k] = v end
+	s.evenements[#s.evenements + 1] = e
+	return e.id
+end
+
 -- Note un événement ; rend son identifiant (« maître du butin/début/numéro »).
 Raid.Soiree = Soiree
 function Raid.Noter (lettre, champs)
 	local s = Soiree()
 	s.n = s.n + 1
 	-- une soirée de guilde (pas un essai hors groupe) : son rapport part au site par le bridge
-	if Raid.db.ouverte and (IsInRaid() or IsInGroup()) then s.guilde = true end
+	if EnGuilde() then s.guilde = true end
 	local e = { lettre = lettre, id = s.ml .. "/" .. s.debut .. "/" .. s.n, t = time() }
 	for k, v in pairs(champs or {}) do e[k] = v end
 	s.evenements[#s.evenements + 1] = e
@@ -103,6 +128,15 @@ end
 
 Raid.Attribuer = Attribuer
 
+-- les tours qui tournent encore (délai, vote, Suicide King) : on ne ferme pas la soirée par-dessus
+function Raid.ToursEnCours ()
+	local n = 0
+	for _, a in ipairs(Raid.attributions) do
+		if a.etat == "delai" or a.etat == "vote" or a.etat == "sk" then n = n + 1 end
+	end
+	return n
+end
+
 local function FinDelai (a, comment)
 	if a.etat ~= "delai" then return end
 	Attribuer(a, a.propose, "wish", comment or " (pas d'objection)")
@@ -117,7 +151,7 @@ function Raid.DonnerDirect (o, nom)
 	if o.attribution then return o.attribution end
 	local r = Raid.Proposer(o.id, Raid.Presents())
 	if r and #r.candidats > 0 then Msg(o.lien .. " est en liste chez " .. r.candidats[1].nom .. " : annonce-le.") return nil end
-	Soiree()
+	Soiree(true)
 	local a = { n = #Raid.attributions + 1, lien = o.lien, id = o.id, source = o.source, votes = {}, objecteurs = {}, candidats = {} }
 	Raid.attributions[a.n] = a
 	local noms = {}
@@ -197,7 +231,7 @@ function Raid.DesenchanterObjet (o)
 	local presents = Raid.Presents()
 	local r = Raid.Proposer(o.id, presents)
 	if r and #r.candidats > 0 then Msg(o.lien .. " est en liste chez " .. r.candidats[1].nom .. " : annonce-le.") return nil end
-	Soiree()
+	Soiree(true)
 	local a = { n = #Raid.attributions + 1, lien = o.lien, id = o.id, source = o.source, votes = {}, objecteurs = {}, candidats = {} }
 	Raid.attributions[a.n] = a
 	local noms = {}
@@ -208,15 +242,38 @@ function Raid.DesenchanterObjet (o)
 	return a
 end
 
+-- Les candidats dits aux addons dans l'annonce : les présents seulement (un absent n'a pas de fenêtre), le proposé
+-- en tête, et pas plus que le message n'en porte (250 octets, l'objet complet compris) : coupée en plein nom, la liste
+-- emportait aussi l'objet.
+local function CandidatsDits (a, secondes)
+	local presents = Raid.Presents()
+	local noms = {}
+	for nom in pairs(a.candidats or {}) do
+		if nom ~= a.propose and (not presents or presents[nom]) then noms[#noms + 1] = nom end
+	end
+	table.sort(noms)
+	if a.candidats and a.candidats[a.propose] then table.insert(noms, 1, a.propose) end
+	local place = 250 - #table.concat({ "A", a.n, a.id, a.propose or "", secondes, "", Raid.ChaineObjet(a.lien) }, ";")
+	local dits, long = {}, 0
+	for _, nom in ipairs(noms) do
+		long = long + #nom + (#dits > 0 and 1 or 0)
+		if long > place then break end
+		dits[#dits + 1] = nom
+	end
+	return table.concat(dits, ",")
+end
+
 -- Annonce un objet et lance le délai. o = { lien, id } ; rend l'attribution.
 function Raid.Lancer (o)
 	local actif, raison = Raid.Actif()
 	if not actif then Msg(raison .. ".") return nil end
+	-- en groupe, annoncer est réservé à qui gère le butin (hors groupe, c'est un essai : rien ne part)
+	if IsInGroup() and not Raid.PeutGerer() then Msg("annoncer " .. Raid.QuiPeut() .. ".") return nil end
 	local presents = Raid.Presents()
 	local r = Raid.Proposer(o.id, presents)
 	-- sans instantané (pas de listes sur ce poste) : le Suicide King, directement
 	if not r then
-		Soiree()
+		Soiree(true)
 		local a = { n = #Raid.attributions + 1, lien = o.lien, id = o.id, source = o.source, votes = {}, objecteurs = {}, candidats = {} }
 		Raid.attributions[a.n] = a
 		local noms = {}
@@ -226,7 +283,7 @@ function Raid.Lancer (o)
 		Raid.LancerSK(a, o.lien .. " (sans liste ce soir)")
 		return a
 	end
-	local s = Soiree()
+	Soiree(true)
 	-- source : le corps d'où vient l'objet (son GUID), pour le reconnaître quand on le rouvre
 	local a = { n = #Raid.attributions + 1, lien = o.lien, id = o.id, source = o.source, votes = {}, objecteurs = {} }
 	Raid.attributions[a.n] = a
@@ -250,9 +307,7 @@ function Raid.Lancer (o)
 	local texte = Raid.Detaillees() and Raid.TexteAnnonce(o.lien, r, string.format(" Objection : « !objection %d » (%s).", a.n, Raid.TexteDuree(delai)))
 		or string.format("%s » %s%s. Objection : « !objection %d » (%s).", o.lien, c1.nom, r.egalite and " (ex aequo)" or "", a.n, Raid.TexteDuree(delai))
 	Raid.Annoncer("#" .. a.n .. " " .. texte)
-	local candidats = {}
-	for nom in pairs(a.candidats) do candidats[#candidats + 1] = nom end
-	Diffuser("A", a.n, a.id, a.propose, delai, table.concat(candidats, ","), Raid.ChaineObjet(a.lien))
+	Diffuser("A", a.n, a.id, a.propose, delai, CandidatsDits(a, delai), Raid.ChaineObjet(a.lien))
 	C_Timer.After(delai, function () FinDelai(a) end)
 	Rafraichir()
 	return a
@@ -313,7 +368,8 @@ local function Laisser (a, nom, choix)
 		for _, c in ipairs(a.choix) do if c ~= nom then reste[#reste + 1] = c end end
 		if #reste == #a.choix then return end           -- il n'était pas candidat du vote
 		for votant, c in pairs(a.votes) do if c == nom then a.votes[votant] = nil end end
-		if valide then Attribuer(a, pour, "wish", " (laissé par " .. nom .. ")") return end
+		-- seul le proposé choisit à qui il le laisse ; un autre candidat se retire, et le vote continue sans lui
+		if valide and nom == a.propose then Attribuer(a, pour, "wish", " (laissé par " .. nom .. ")") return end
 		a.choix = reste
 		if #reste == 1 then Attribuer(a, reste[1], "wish", " (" .. nom .. " le laisse)") return end
 		Diffuser("V", a.n, math.max(1, math.floor(a.fin - GetTime())), a.quorum, a.nElecteurs, a.objecteurs[1] or "", table.concat(a.choix, ","), a.motif or "")
@@ -446,10 +502,10 @@ function Raid.RenvoyerEtat ()
 			file[#file + 1] = { "R", a.n, a.etat, a.attributaire or "", a.id or "" }
 		elseif actif then
 			local reste = a.fin and math.max(1, math.floor(a.fin - GetTime())) or 1
-			local candidats = {}
-			for nom in pairs(a.candidats or {}) do candidats[#candidats + 1] = nom end
-			if a.propose and a.propose ~= "?" then
-				file[#file + 1] = { "A", a.n, a.id, a.propose, a.etat == "delai" and reste or 1, table.concat(candidats, ","), Raid.ChaineObjet(a.lien) }
+			-- un Suicide King né d'un « je le laisse » garde son proposé : c'est l'état qui dit quoi renvoyer
+			if a.etat ~= "sk" and a.propose and a.propose ~= "?" then
+				local secondes = a.etat == "delai" and reste or 1
+				file[#file + 1] = { "A", a.n, a.id, a.propose, secondes, CandidatsDits(a, secondes), Raid.ChaineObjet(a.lien) }
 			else
 				file[#file + 1] = { "S", a.n, a.id, a.etat == "sk" and reste or 1, Raid.ChaineObjet(a.lien) }
 			end
@@ -462,9 +518,9 @@ function Raid.RenvoyerEtat ()
 		end
 	end
 	for k, m in ipairs(file) do
-		C_Timer.After(k * 0.3, function () Diffuser(unpack(m)) end)
+		C_Timer.After(k * 0.5, function () Diffuser(unpack(m)) end)
 	end
-	C_Timer.After(#file * 0.3 + 5, function () renvoi = false end)
+	C_Timer.After(#file * 0.5 + 8, function () renvoi = false end)
 end
 
 -- ce qu'affiche la fenêtre pour une attribution
@@ -537,8 +593,18 @@ end
 Raid.Ecoute("PLAYER_LOGIN", function ()
 	local s = Raid.db.soiree
 	if not s or time() - (s.derniere or 0) > 6 * 3600 or #Raid.attributions > 0 then return end
-	-- une soirée fermée ne revient pas : rien à reprendre
-	if not Raid.db.ouverte then s.attributionsGardees = nil return end
+	-- une soirée fermée ne reprend pas ses tours ; ses objets attribués pas encore remis restent suivis (on ferme, on
+	-- recharge pour envoyer le rapport, puis on distribue par échange : la remise doit encore se noter)
+	if not Raid.db.ouverte then
+		for _, a in ipairs(s.attributionsGardees or {}) do
+			if (a.etat == "attribue" or a.etat == "de" or a.etat == "banque") and a.attributaire and not a.remis then
+				a.n = #Raid.attributions + 1
+				Raid.attributions[a.n] = a
+			end
+		end
+		s.attributionsGardees = nil
+		return
+	end
 	if s.attributionsGardees and #s.attributionsGardees > 0 then Reprendre(s) return end
 	local par, i = {}, Raid.db.instantane
 	for _, e in ipairs(s.evenements) do

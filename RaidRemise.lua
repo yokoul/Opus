@@ -146,6 +146,8 @@ Raid.Ecoute("CHAT_MSG_LOOT", function (message)
 	if type(message) ~= "string" or (issecretvalue and issecretvalue(message)) or not Opus.ButinGroupeLire then return end
 	local l = Opus.ButinGroupeLire(message)
 	if not l or l.quoi ~= "recoit" or not l.id or not l.nom then return end
+	-- la phrase du jeu peut ne porter que le prénom : le nom de la guilde, comme les attributions
+	l.nom = Raid.Nomme(l.nom) or l.nom
 	local voulue, autre
 	for _, a in ipairs(Raid.ARemettre()) do
 		if a.id == l.id then

@@ -320,7 +320,8 @@ function Placer ()
 	local hauteurEcran = UIParent:GetHeight() * UIParent:GetEffectiveScale() / languette:GetEffectiveScale()
 	y = math.max(-(hauteurEcran - languette:GetHeight()), math.min(0, y))
 	local dv = volet:IsShown() and (LARGEUR + (volet.decal or 0)) or 0
-	local haut = math.max(-(hauteurEcran - HAUTEUR), math.min(0, y + DECALAGE))
+	-- (jamais au-dessus du bord : à grande échelle le volet est plus haut que l'écran, c'est le bas qui dépasse)
+	local haut = math.min(0, math.max(-(hauteurEcran - HAUTEUR), math.min(0, y + DECALAGE)))
 	volet:ClearAllPoints() volet:SetPoint("TOPLEFT", UIParent, "TOPLEFT", volet.decal or 0, haut)
 	languette:ClearAllPoints() languette:SetPoint("TOPLEFT", UIParent, "TOPLEFT", math.max(0, dv - 2), y)
 	banderole:ClearAllPoints() banderole:SetPoint("TOPLEFT", languette, "TOPRIGHT", 2 + (banderole.decal or 0), -14)
@@ -357,6 +358,8 @@ function Volet.Ouvrir (ouvrir)
 	if ouvrir and InCombatLockdown() and not Reglages().epingle then Opus.Msg("le volet reste fermé en combat.") return end
 	volet.sortant = not ouvrir or nil
 	if ouvrir then
+		-- ouvert exprès : une décision d'il y a dix minutes ne le referme pas aussitôt
+		derniereDecision = nil
 		if not volet:IsShown() then volet.decal = -LARGEUR end
 		Glisser(volet, true, LARGEUR)
 		if banderole:IsShown() then Glisser(banderole, false, LARGEUR_B) end
@@ -550,6 +553,8 @@ local function CreerLanguette ()
 		self:SetScript("OnUpdate", nil)
 		Reglages().y = math.floor((Reglages().y or -260) + 0.5)
 		Placer() self.enDrag = nil
+		-- le jeu n'envoie pas toujours de clic après un glissement : sans cela, le clic suivant serait avalé
+		C_Timer.After(0.05, function () self.glisse = nil end)
 	end)
 	l:SetScript("OnEnter", function (self)
 		local etat = Etat()
@@ -902,7 +907,17 @@ local function Decrire (a)
 	local function Laisser (t)
 		if #autres == 0 then return end
 		t.boutons = t.boutons or {}
-		table.insert(t.boutons, { texte = "LE LAISSER", clic = function () a.laisser = true Raid.RafraichirVote() end })
+		if a.etat == "vote" and a.propose ~= moi then
+			-- au vote, un candidat qui n'est pas le proposé se retire : le vote continue entre les autres
+			table.insert(t.boutons, { texte = "ME RETIRER", clic = function () a.retire = true Envoyer(a, "L", "!laisse " .. a.n) end })
+		else
+			table.insert(t.boutons, { texte = "LE LAISSER", clic = function () a.laisser = true Raid.RafraichirVote() end })
+		end
+	end
+	local tourne = a.etat == "delai" or a.etat == "vote"
+	if a.retire and tourne then
+		d.sous, d.etiquette, d.clos = "Tu t'es retiré du vote", { "RETIRÉ", "cendre" }, "Tu t'es retiré."
+		return d
 	end
 	if a.laisser and (a.etat == "delai" or a.etat == "vote") and not a.laisse then
 		local c = {}
@@ -916,7 +931,8 @@ local function Decrire (a)
 			sansReponse = "Tu le gardes.", auSansReponse = function () a.laisser = nil end })
 		return d
 	end
-	if a.laisse then
+	-- (une fois le tour fini, la ligne dit ce qu'il est devenu : le choix a pu être refusé)
+	if a.laisse and tourne then
 		d.sous, d.etiquette, d.clos = Signe("Sablier") .. "Laissé à " .. Nom(a.laisse), { "LAISSÉ", "attente" }, "Laissé à " .. Nom(a.laisse) .. "."
 		return d
 	end
@@ -962,8 +978,12 @@ local function Decrire (a)
 				c[#c + 1] = { nom = n, classe = select(2, UnitClass(n)), clic = function () a.monVote = n Envoyer(a, "B", "!vote " .. a.n .. " " .. n, n) end }
 			end
 			local t = { sous = "Vote · " .. objection, explication = d.explication, sansReponse = "Sans ta voix, le vote continue." }
+			-- la banderole n'a de place que pour trois noms : au-delà, elle ouvre le volet, où la ligne les montre tous
 			if #c <= 3 then t.candidats = c
-			else t.boutons = { { texte = "VOTER…", principal = true, clic = function () deplie = Cle(a) Volet.Ouvrir(true) end } } end
+			else
+				t.boutons = { { texte = "VOTER…", principal = true, clic = function () deplie = Cle(a) Volet.Ouvrir(true) end } }
+				d.candidats = c
+			end
 			Appel("decision", t)
 		end
 	elseif a.etat == "sk" then
@@ -1414,7 +1434,8 @@ function Volet.Synchroniser ()
 		return
 	end
 	derniereSync = maintenant
-	-- les annonces tranchées s'effacent après la traîne
+	-- les annonces tranchées s'effacent après la traîne ; celles dont le résultat s'est perdu, après un moment
+	if Raid.PurgerAnnonces then Raid.PurgerAnnonces() end
 	for k = #Raid.annonces, 1, -1 do
 		local a = Raid.annonces[k]
 		if a.finie and maintenant - a.finie > TRAINE then table.remove(Raid.annonces, k) end
@@ -1424,7 +1445,7 @@ function Volet.Synchroniser ()
 	for _, a in ipairs(Raid.annonces) do if not a.finie then enCours = true end end
 	if enCours then finAnnonces = nil elseif #Raid.annonces > 0 and not finAnnonces then finAnnonces = maintenant end
 	-- une vraie annonce met fin à la démonstration
-	if (#Raid.annonces > 0 or #jets > 0) and Demo.actif then
+	if (#Raid.annonces > 0 or #jets > 0 or #ObjetsML() > 0) and Demo.actif then
 		Demo.actif = nil Demo.generation = (Demo.generation or 0) + 1
 		for id in pairs(appels) do if id:sub(1, 1) ~= "r" and id:sub(1, 1) ~= "j" then appels[id] = nil end end
 		montre = nil
@@ -1454,6 +1475,8 @@ function Volet.Synchroniser ()
 		local cle, d = e.cle, e.d
 		if not e.sansLigne then entrees[#entrees + 1] = { cle = cle, d = d, p = e.poids or Poids(e.enCours, d), ordre = e.ordre } end
 		local ancien = appels[cle]
+		-- le temps de l'appel est passé et le résultat n'est pas encore là : plus rien à demander, on attend
+		if d.appel and d.appel.fin and d.appel.genre ~= "resultat" and maintenant >= d.appel.fin then d.appel = nil end
 		if d.appel then
 			vus[cle] = true
 			if not (ancien and ancien.clos) then
@@ -1684,6 +1707,9 @@ function Volet.RemplirDirect (r)
 			local ap = d.appel
 			local x, isec = 10, 0
 			local boutons = (ap and ap.boutons) or d.boutons
+			-- les noms à choisir, sur autant de rangs qu'il faut (d.candidats : ceux que la banderole ne peut pas montrer)
+			local noms = d.candidats or (ap and ap.candidats)
+			if d.candidats then boutons = nil end
 			if boutons then
 				for _, bt in ipairs(boutons) do
 					local w
@@ -1694,13 +1720,18 @@ function Volet.RemplirDirect (r)
 					end
 				end
 			end
-			if ap and ap.candidats then
-				for i, c in ipairs(ap.candidats) do
+			local rangs = 0
+			if noms then
+				for i, c in ipairs(noms) do
 					local w = f.noms[i]
-					if w then w:Poser(Classe(c.nom, c.classe)) w:SetScript("OnClick", c.clic) w:ClearAllPoints() w:SetPoint("TOPLEFT", x, -h - 8) w:Show() x = x + w:GetWidth() + 6 end
+					if not w then w = BoutonNom(f) f.noms[i] = w end
+					w:Poser(Classe(c.nom, c.classe))
+					if x > 10 and x + w:GetWidth() > INTERIEUR - 8 then x, rangs = 10, rangs + 1 end
+					w:SetScript("OnClick", c.clic) w:ClearAllPoints() w:SetPoint("TOPLEFT", x, -h - 8 - rangs * 34) w:Show()
+					x = x + w:GetWidth() + 6
 				end
 			end
-			if x > 10 then h = h + 8 + 30 end
+			if x > 10 or rangs > 0 then h = h + 8 + 30 + rangs * 34 end
 			h = h + 10
 		end
 		f:SetHeight(h)
@@ -1718,6 +1749,8 @@ local avertie = false
 local function Synchroniser ()
 	local ok, err = xpcall(Volet.Synchroniser, function (e) return tostring(e) .. "\n" .. (debugstack and debugstack(2, 3, 0) or "") end)
 	if ok then return end
+	-- la passe s'est arrêtée en route : le volet doit pouvoir se redessiner à la suivante
+	Volet.enSync = nil
 	err = tostring(err):gsub("Interface\\AddOns\\Opus\\", "")
 	if OpusDB then OpusDB.erreurVolet = date("%d/%m %H:%M") .. " (" .. Opus.version .. (Opus.build and (", " .. Opus.build) or "") .. ") : " .. err end
 	if not avertie then

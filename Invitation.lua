@@ -166,7 +166,7 @@ end
 local changement
 function Opus.RecevoirDonjon (champs, expediteur)
 	local donjon, min, max, de, cibles = champs[2], tonumber(champs[3]), tonumber(champs[4]), champs[5], champs[6] or ""
-	if not min or not Opus.EstMembre(de, expediteur) then return end
+	if not min or not max or not Opus.EstMembre(de, expediteur) then return end
 	local pourMoi = false
 	for nom in cibles:gmatch("[^,]+") do if nom == Opus.MonNom() then pourMoi = true end end
 	if not pourMoi then return end

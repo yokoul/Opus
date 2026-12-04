@@ -39,6 +39,8 @@ end
 -- La liste Suicide King de la soirée (ou de l'instantané avant la première attribution), du haut vers le bas.
 function Raid.ListeSK ()
 	local s = Raid.db.soiree
+	-- la liste d'une soirée d'hier ne vaut plus : celle de l'instantané
+	if s and time() - (s.derniere or 0) > 6 * 3600 then s = nil end
 	return s and s.sk or (Raid.db.instantane and Raid.db.instantane.sk) or {}
 end
 
@@ -86,6 +88,7 @@ function Raid.FinSK (a)
 	-- le gagnant passe en bas de la liste
 	if rang then table.remove(s.sk, rang) end
 	s.sk[#s.sk + 1] = gagnant
+	s.skBouge = true
 	Raid.Attribuer(a, gagnant, "sk", string.format(" (Suicide King, %s sur %d intéressé%s)",
 		rang and ("rang " .. rang) or "hors liste", #candidats, #candidats > 1 and "s" or ""))
 end

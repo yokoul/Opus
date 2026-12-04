@@ -47,7 +47,8 @@ local function PasRemis (s)
 	local n = 0
 	for _, a in ipairs(attributions) do
 		if not remis[a.id] and not signales[a.id] then
-			Raid.Noter("K", { attribution = a.id, nature = "pas_remis", detail = a.attributaire })
+			-- dans la soirée exportée : Raid.Noter en ouvrirait une neuve si celle-ci a plus de six heures
+			Raid.NoterDans(s, "K", { attribution = a.id, nature = "pas_remis", detail = a.attributaire })
 			n = n + 1
 		end
 	end
