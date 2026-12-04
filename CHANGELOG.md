@@ -8,6 +8,11 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 ### Donjons
 - Les envies de donjon ne proposent plus « Maintenant » : l'expédition Raid-Helper qui en naissait, un quart d'heure plus tard, avait déjà ses inscriptions closes. « Ce soir » devient le choix par défaut. Les envies « maintenant » des versions précédentes restent affichées.
 
+### Guilde
+- La banque et le journal de guilde sont rangés par guilde : un personnage d'une autre guilde du même compte ne mélange plus ses relevés avec ceux de la première, et ne les envoie plus à sa guilde.
+- Moins de messages entre addons : à une demande de rattrapage, un seul membre répond vraiment (son « je m'en charge » part tout de suite) ; une connexion ne fait plus redire sa spé à toute la guilde à chaque fois (une fois pour plusieurs connexions rapprochées) ; ranger la banque n'envoie plus qu'une photo par onglet, quand ça se calme.
+- Deux officiers sur deux fuseaux horaires ne se corrigent plus sans fin la date d'un essai. Une modification du registre, d'une note ou de la grille passe toujours après la version connue, même si l'horloge d'un autre poste avance.
+
 ### Raids
 - Un corps rouvert n'empile plus de lignes en double : quand le jeu ne dit pas de quel corps vient un objet, celui qui est déjà annoncé et pas encore donné est reconnu, au lieu de relancer un tour (/opus raid diag dit si le corps est « reconnu » ou « sans identifiant »).
 - À l'ouverture de la soirée, le maître du butin lit ses rôles (désenchanteur, banque) ; si celui qu'il avait choisi quitte le raid, Opus le dit. Ils se changent à tout moment par la roue du pupitre. Opus prévient aussi si le groupe n'est pas en mode « maître du butin ».
@@ -45,6 +50,7 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 - "Tier" (palier) is now called "raid": one wish list per raid, as on the website.
 - Fixed loot rules (/opus raid regle) can only be added or removed with the right to manage loot (/opus raid droits); anyone can still list them.
 - A corpse opened again no longer piles up duplicate lines (when the game does not say which corpse an item comes from). On opening the night, the master looter is told the roles (disenchanter, bank), and warned when the chosen one leaves. Changing master looter during a round is flagged loudly. A candidate with Opus reports what they wear in the item's slot, so the comparison no longer waits for inspection (which no longer runs outside a night). The Raids tab's "Tonight" is filled for everyone.
+- Guild: bank and guild logs are kept per guild (a character in another guild on the same account no longer mixes them). Fewer addon messages: one member answers a catch-up request, a login no longer makes everyone repeat their spec each time, tidying the bank sends one snapshot per tab. Trial dates no longer bounce between officers in different time zones.
 - Full review before raids arrive. Fixed: two copies of the same item on one corpse made a single line, and the second went to the first winner unannounced; during a vote, any candidate could hand the item to another (only the proposed player chooses who to leave it to, others withdraw from the vote); a test run before or after the raid got mixed into the night's report; a vote between more than three candidates had no buttons in the side panel; an announcement whose result was lost stayed at "0:00" and kept playing its sound.
 - The night no longer closes during a round (objection delay, vote, Suicide King): Opus says so and waits. Closed then reloaded, it keeps its items to hand over, so a later trade is still recorded.
 - In master loot mode, only the master looter's announcements open a round for players. Announcing in a group requires the right to manage loot. A player joining mid-round receives the night's state. Announcements only send the candidates present, and always keep the full item.

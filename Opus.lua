@@ -2,12 +2,15 @@
 local ADDON, Opus = ...
 _G.Opus = Opus
 Opus.version = "0.33.0"
-Opus.build = "0.33.0-17"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.build = "0.33.0-18"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
 	arrivees = {},              -- [nom] = time() de l'arrivée vue en jeu
 	montees = {},               -- [nom] = { depuis = grade d'essai, cible = grade visé } : promotions en cours
+	-- banque et journal sont ceux de la guilde du personnage connecté (champ « guilde ») ; ceux des autres guildes du
+	-- compte attendent dans parGuilde (Opus.ActiverGuilde)
+	parGuilde = {},             -- [guilde] = { banque, journal } : les autres guildes du compte
 	banque = { evenements = {}, releve = 0, pairs = {} },   -- pairs : [membre] = dernier partage reçu de lui   -- opérations relevées dans les journaux de la banque (Banque.lua)
 	page = "essais",            -- dernier onglet ouvert de la fenêtre
 	configs = {},               -- [guilde] = grille de la guilde (Config.lua)
@@ -206,6 +209,36 @@ end)
 -- les premiers abonnés : le roster gardé s'oublie avant que les autres ne le relisent
 Opus.Ecoute("GUILD_ROSTER_UPDATE", function () connus = nil end)
 Opus.Ecoute("PLAYER_GUILD_UPDATE", function () connus, monNom = nil, nil end)
+
+-- La banque et le journal de guilde appartiennent à une guilde : un personnage d'une autre guilde du même compte ne
+-- doit ni les lire, ni les compléter, ni les envoyer à sa guilde à lui. Quand la guilde du personnage est connue, on
+-- sort les données de l'autre guilde et on reprend (ou on commence) celles de celle-ci. Rend vrai quand c'est fait ;
+-- faux tant que le jeu ne connaît pas encore la guilde (les premières secondes) : rien ne se lit ni ne s'envoie alors.
+local guildeActive
+function Opus.ActiverGuilde ()
+	local db = Opus.db
+	if not db then return false end
+	local g = IsInGuild() and GetGuildInfo("player") or nil
+	if not g or g == "" then return false end
+	if guildeActive == g then return true end
+	local actuelle = db.banque.guilde
+	if actuelle == nil then
+		-- les données d'avant cette version : elles sont à la guilde où on les retrouve
+		db.banque.guilde, db.journal.guilde = g, g
+	elseif actuelle ~= g then
+		db.parGuilde[actuelle] = { banque = db.banque, journal = db.journal }
+		local autre = db.parGuilde[g]
+		db.parGuilde[g] = nil
+		db.banque = autre and autre.banque or { evenements = {}, releve = 0, pairs = {} }
+		db.journal = autre and autre.journal or { evenements = {}, releve = 0 }
+		db.banque.pairs = db.banque.pairs or {}
+		db.banque.guilde, db.journal.guilde = g, g
+	end
+	guildeActive = g
+	return true
+end
+Opus.Ecoute("PLAYER_GUILD_UPDATE", function () guildeActive = nil Opus.ActiverGuilde() end)
+Opus.Ecoute("GUILD_ROSTER_UPDATE", function () if not guildeActive then Opus.ActiverGuilde() end end)
 
 -- une action refusée par le jeu (le message « Opus a été bloqué… ») : le jeu ne dit pas laquelle. On la note, avec ce
 -- qui était ouvert, dans OpusDB.diagBloque (les 10 dernières), et on la dit une fois dans la discussion : /opus diagbloque

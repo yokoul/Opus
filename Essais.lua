@@ -32,7 +32,9 @@ end
 
 -- retient une date d'essai et la partage aux membres (qui, sans être officiers, ne lisent pas les notes)
 function Opus.RetenirArrivee (nom, t)
-	if Opus.db.arrivees[nom] == t then return end
+	-- au jour près (la note se lit à midi heure locale : d'un fuseau à l'autre, la même date diffère de quelques heures)
+	local connue = Opus.db.arrivees[nom]
+	if connue and math.abs(connue - t) <= 86400 then return end
 	Opus.db.arrivees[nom] = t
 	if Opus.PartagerArrivees then Opus.PartagerArrivees({ [nom] = t }) end
 end

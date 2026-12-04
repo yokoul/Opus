@@ -218,9 +218,12 @@ end
 -- enregistre une saisie locale, puis la partage
 local function Ecrire (r)
 	r.id = r.id or Opus.NouvelId()
-	r.t, r.par = time(), Opus.MonNom()
 	local reg = Registre()
 	if not reg then return nil end
+	-- toujours après la version connue, même si l'horloge de son auteur avance sur la nôtre : sinon notre modification
+	-- restait chez nous, refusée par les autres
+	local ancien = reg[r.id]
+	r.t, r.par = math.max(time(), ancien and (ancien.t or 0) + 1 or 0), Opus.MonNom()
 	reg[r.id] = r
 	Partager(r)
 	if Opus.Rafraichir then Opus.Rafraichir() end

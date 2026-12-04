@@ -81,7 +81,8 @@ function Opus.Noter (genre, nom, texte)
 	if #texte > MAX_NOTE then texte = texte:sub(1, MAX_NOTE):gsub("[\192-\255][\128-\191]*$", "") end
 	local n = Notes()
 	if not n then return end
-	local note = { x = texte, par = Opus.MonNom(), t = time() }
+	local ancienne = n[genre][nom]
+	local note = { x = texte, par = Opus.MonNom(), t = math.max(time(), ancienne and (ancienne.t or 0) + 1 or 0) }
 	n[genre][nom] = note
 	Partager(genre, nom, note)
 	if Opus.Rafraichir then Opus.Rafraichir() end

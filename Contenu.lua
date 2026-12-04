@@ -71,6 +71,21 @@ local function Partager (tab)
 	end
 end
 
+-- Ranger vingt objets, c'est vingt changements du même onglet : on ne l'envoie qu'une fois, quand ça se calme (ou à la
+-- fermeture de la banque), au lieu d'empiler vingt photos de dix messages chacune dans la file.
+local aPartager, calme, PartagerBientot = {}, nil, nil
+local function Vider ()
+	if calme then calme:Cancel() calme = nil end
+	for tab in pairs(aPartager) do Partager(tab) end
+	aPartager = {}
+end
+PartagerBientot = function (tab)
+	aPartager[tab] = true
+	if calme then calme:Cancel() end
+	calme = C_Timer.NewTimer(20, function () calme = nil Vider() end)
+end
+Opus.Ecoute("GUILDBANKFRAME_CLOSED", Vider)
+
 local enCours = {}
 local function Recevoir (genre, champs, canal)
 	local tab, t, par, nom, i, total = tonumber(champs[2]), tonumber(champs[3]), champs[4], champs[5], tonumber(champs[6]), tonumber(champs[7])
@@ -185,7 +200,7 @@ local function Photographier (tab, affiche)
 	-- partagé si le contenu a changé, ou si la photo partagée date (les autres la croient vieille)
 	local partager = not ancien or not Pareil(ancien.cases, cases) or ancien.nom ~= nom or time() - ancien.t > 3600
 	c[tab] = { t = time(), par = Opus.MonNom(), nom = nom, objets = objets, cases = cases }
-	if partager then Partager(tab) end
+	if partager then PartagerBientot(tab) end
 end
 
 local demandes, attente = {}, nil

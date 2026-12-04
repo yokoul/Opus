@@ -119,8 +119,25 @@ end
 
 local maDemande, propositions = nil, {}
 
+-- « Je m'en charge » (P) part tout de suite, hors de la file : derrière deux minutes de messages en attente, il
+-- arrivait après que cinq ou six autres avaient déjà commencé à répondre, chacun avec tout son rattrapage.
+local function SeProposer (rid, canal)
+	local texte = table.concat({ "P", rid }, FS)
+	if GetTime() < pauseJusqua or Restreint() or Envoyer(texte, canal) ~= "ok" then
+		table.insert(file, 1, canal and canal ~= "GUILD" and { texte, canal } or texte)
+	end
+end
+-- quelqu'un d'autre s'en charge alors que notre réponse était déjà en file : on la retire
+local function Retirer (rid)
+	local debut = "Z" .. FS .. rid
+	for k = #file, 1, -1 do
+		local m = file[k]
+		if type(m) == "string" and m:sub(1, #debut) == debut then table.remove(file, k) end
+	end
+end
+
 function Opus.DemanderRattrapage ()
-	if not IsInGuild() or not Opus.db then return end
+	if not IsInGuild() or not Opus.db or not Opus.ActiverGuilde() then return end
 	local plusRecent, n = Etat()
 	maDemande = ("%04x%04x"):format(math.random(0, 65535), math.random(0, 65535))
 	file[#file + 1] = table.concat({ "Q", plusRecent, n, maDemande }, FS)
@@ -132,7 +149,7 @@ local function Demande (plusRecentAutre, nAutre, rid)
 	local plusRecent, n = Etat()
 	if plusRecent <= plusRecentAutre and n <= nAutre + 5 then return end
 	local depuis = plusRecent > plusRecentAutre and (plusRecentAutre - 48) or (math.floor(time() / 3600) - 30 * 24)
-	propositions[rid] = C_Timer.NewTimer(3 + math.random() * 7, function ()
+	propositions[rid] = C_Timer.NewTimer(3 + math.random() * 12, function ()
 		propositions[rid] = nil
 		local choix = {}
 		for _, e in ipairs(Opus.db.banque.evenements) do
@@ -140,7 +157,7 @@ local function Demande (plusRecentAutre, nAutre, rid)
 		end
 		table.sort(choix, function (a, b) return a.t > b.t end)
 		while #choix > RATTRAPAGE_MAX do table.remove(choix) end
-		file[#file + 1] = table.concat({ "P", rid }, FS)
+		SeProposer(rid)
 		Mettre("Z" .. FS .. rid, choix)
 	end)
 end
@@ -297,9 +314,9 @@ end
 local function DemandeConfig (versionAutre, rid)
 	local c = Opus.Config()
 	if not c or (c.version or 0) <= versionAutre then return end
-	propositions[rid] = C_Timer.NewTimer(2 + math.random() * 6, function ()
+	propositions[rid] = C_Timer.NewTimer(2 + math.random() * 10, function ()
 		propositions[rid] = nil
-		file[#file + 1] = table.concat({ "P", rid }, FS)
+		SeProposer(rid)
 		Opus.PartagerConfig()
 	end)
 end
@@ -330,7 +347,10 @@ local function RecevoirArrivees (enregistrements, expediteur)
 		local nom, t = strsplit(FS, enregistrements[i])
 		t = tonumber(t)
 		if nom and nom ~= "" and #nom <= 48 and t and t > maintenant - 400 * 86400 and t <= maintenant + 86400 then
-			if not Opus.db.arrivees[nom] or (officier and Opus.db.arrivees[nom] ~= t) then
+			-- au jour près : la date vient d'une note (« Essai 12/11/26 »), lue à midi heure locale ; deux officiers sur
+			-- deux fuseaux se corrigeaient l'un l'autre sans fin
+			local connue = Opus.db.arrivees[nom]
+			if not connue or (officier and math.abs(connue - t) > 86400) then
 				Opus.db.arrivees[nom] = t
 				change = true
 			end
@@ -371,7 +391,12 @@ end
 -- ses personnages (« M ») : pour plafonner la cotisation par joueur (Cotisation.lua)
 function Opus.PartagerPersos (noms)
 	local liste = {}
-	for _, n in ipairs(noms) do liste[#liste + 1] = (Texte(n):gsub(",", " ")) end
+	local long = 2
+	for _, n in ipairs(noms) do
+		local nom = (Texte(n):gsub(",", " "))
+		-- douze noms au plus (ce que lit la réception), et jamais plus long qu'un message
+		if #liste < 12 and long + #nom + 1 <= MAX_MSG then liste[#liste + 1] = nom long = long + #nom + 1 end
+	end
 	file[#file + 1] = "M" .. FS .. table.concat(liste, ",")
 end
 
@@ -382,6 +407,22 @@ Opus.recepteurs = setmetatable({}, { __newindex = function (t, genre, f)
 	if rawget(t, genre) then error("Opus : le genre de message « " .. genre .. " » est déjà pris") end
 	rawset(t, genre, f)
 end })
+
+-- Quelqu'un se connecte (« K ») : on redit sa spé et ses personnages, pour lui. Une seule fois pour plusieurs
+-- connexions rapprochées, et pas plus d'une fois toutes les trois minutes : un soir de raid, quarante connexions en un
+-- quart d'heure faisaient republier tout le monde quarante fois.
+local REDIRE = 180
+local redit, prevu = -REDIRE, false
+local function Republier ()
+	if prevu then return end
+	prevu = true
+	local attente = math.max(0, redit + REDIRE - GetTime())
+	C_Timer.After(attente + 5 + math.random() * 40, function ()
+		prevu, redit = false, GetTime()
+		if Opus.PublierSpe then Opus.PublierSpe(true) end
+		if Opus.PublierPersos then C_Timer.After(5 + math.random() * 10, Opus.PublierPersos) end
+	end)
+end
 
 local function Recevoir (texte, expediteur, canal)
 	local enregistrements = { strsplit(RS, texte) }
@@ -417,8 +458,7 @@ local function Recevoir (texte, expediteur, canal)
 		return
 	elseif genre == "K" then
 		DemandeConfig(tonumber(a) or 0, b or "")
-		if Opus.PublierSpe then C_Timer.After(5 + math.random() * 20, function () Opus.PublierSpe(true) end) end
-		if Opus.PublierPersos then C_Timer.After(10 + math.random() * 20, Opus.PublierPersos) end
+		Republier()
 		return
 	elseif genre == "Q" then
 		-- (sans identifiant : un message abîmé ou d'une autre version, on ne peut pas y répondre)
@@ -426,6 +466,7 @@ local function Recevoir (texte, expediteur, canal)
 		return
 	elseif genre == "P" then
 		if propositions[a] then propositions[a]:Cancel() propositions[a] = nil end
+		if a and a ~= "" then Retirer(a) end
 		return
 	elseif genre ~= "E" and genre ~= "Z" then
 		return
@@ -448,12 +489,15 @@ end
 Opus.Ecoute("CHAT_MSG_ADDON", function (prefixe, texte, canal, expediteur)
 	prefixe, texte, canal, expediteur = Propre(prefixe), Propre(texte), Propre(canal), Propre(expediteur)
 	if prefixe ~= PREFIXE or (canal ~= "GUILD" and canal ~= "OFFICER") or not texte or not expediteur or not Opus.db then return end
+	-- tant que le jeu ne sait pas encore dans quelle guilde on est, rien ne se range (ce serait chez une autre guilde)
+	if not Opus.ActiverGuilde() then return end
 	-- nos propres messages reviennent aussi : on les reconnaît à leur texte, et on apprend au passage sous quel nom
 	-- les autres nous voient
 	local envoye = envoyesRecents[texte]
 	if envoye then
 		envoyesRecents[texte] = nil
-		if GetTime() - envoye < 120 then partage.moi = expediteur return end
+		-- (le même texte peut venir d'un autre, « P;demande » par exemple : c'est nous seulement si le nom s'y prête)
+		if GetTime() - envoye < 120 and (expediteur == partage.moi or Opus.EstMembre(Opus.MonNom(), expediteur)) then partage.moi = expediteur return end
 	end
 	if expediteur == partage.moi then return end
 	-- les signatures brutes vues, pour /opus diagnoms (quelques-unes suffisent)
@@ -506,9 +550,9 @@ end
 -- (« P;rid ») ; repondre() met ses messages en file, la proposition « P » part sur le même canal
 function Opus.Repondre (rid, canal, repondre)
 	if not rid or rid == "" or propositions[rid] then return end
-	propositions[rid] = C_Timer.NewTimer(3 + math.random() * 7, function ()
+	propositions[rid] = C_Timer.NewTimer(3 + math.random() * 12, function ()
 		propositions[rid] = nil
-		Opus.Envoyer(table.concat({ "P", rid }, FS), canal)
+		SeProposer(rid, canal)
 		repondre()
 	end)
 end
