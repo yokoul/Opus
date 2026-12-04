@@ -132,6 +132,8 @@ Verifie("soirée ouverte chez un joueur", clients["Seliane Dor"].Raid.db.ouverte
 local a1 = Avec(ML, function (R) return R.Lancer({ id = 100, lien = R.LienDe(100) }) end) Livrer()
 Verifie("premier objet du raid : #1, journal neuf, de guilde", a1 and a1.n == 1 and M.db.soiree.guilde and M.db.soiree.evenements[1].item == 100 and #M.attributions == 1)
 Verifie("annonce reçue par un candidat, qui se sait candidat", clients["Brannok Fer"].Raid.annonces[1] and clients["Brannok Fer"].Raid.annonces[1].candidat)
+do local sc = clients["Brannok Fer"].Raid.annonces[1] and clients["Brannok Fer"].Raid.annonces[1].scores
+	Verifie("le calcul arrive avec l'annonce (" .. (sc and #sc or 0) .. " candidats, le proposé en tête)", sc and #sc >= 2 and sc[1].nom == a1.propose and sc[1].score and sc[1].rang) end
 
 print("2. fermer pendant un tour : refusé")
 local ok, raison = Avec(ML, function (R) return R.FermerSoiree() end)

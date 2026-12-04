@@ -267,6 +267,17 @@ local function CandidatsDits (a, secondes)
 	return table.concat(dits, ",")
 end
 
+-- Le calcul, pour que chacun le lise dans son volet : « nom=score=rang », du meilleur au moins bon (quatre au plus).
+-- Message à part (« C;x;n;… »), que les versions d'avant ignorent.
+local function ScoresDits (a)
+	local r = Raid.Proposer(a.id, Raid.Presents())
+	local dits = {}
+	for k, c in ipairs(r and r.candidats or {}) do
+		if k <= 4 then dits[#dits + 1] = c.nom .. "=" .. string.format("%.1f", c.score) .. "=" .. c.rang end
+	end
+	return table.concat(dits, ",")
+end
+
 -- Annonce un objet et lance le délai. o = { lien, id } ; rend l'attribution.
 function Raid.Lancer (o)
 	local actif, raison = Raid.Actif()
@@ -312,6 +323,7 @@ function Raid.Lancer (o)
 		or string.format("%s » %s%s. Objection : « !objection %d » (%s).", o.lien, c1.nom, r.egalite and " (ex aequo)" or "", a.n, Raid.TexteDuree(delai))
 	Raid.Annoncer("#" .. a.n .. " " .. texte)
 	Diffuser("A", a.n, a.id, a.propose, delai, CandidatsDits(a, delai), Raid.ChaineObjet(a.lien))
+	Diffuser("C", "x", a.n, ScoresDits(a))
 	C_Timer.After(delai, function () FinDelai(a) end)
 	Rafraichir()
 	return a
@@ -526,6 +538,7 @@ function Raid.RenvoyerEtat ()
 			if a.etat ~= "sk" and a.propose and a.propose ~= "?" then
 				local secondes = a.etat == "delai" and reste or 1
 				file[#file + 1] = { "A", a.n, a.id, a.propose, secondes, CandidatsDits(a, secondes), Raid.ChaineObjet(a.lien) }
+				file[#file + 1] = { "C", "x", a.n, ScoresDits(a) }
 			else
 				file[#file + 1] = { "S", a.n, a.id, a.etat == "sk" and reste or 1, Raid.ChaineObjet(a.lien) }
 			end

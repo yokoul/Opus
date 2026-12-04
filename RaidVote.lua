@@ -35,6 +35,18 @@ function Raid.RafraichirVote () end
 -- un message du maître du butin (Comm.lua)
 function Raid.RecevoirAnnonce (ml, c)
 	local genre, n = c[1], tonumber(c[2])
+	-- le calcul de l'annonce n (« nom=score=rang », du meilleur au moins bon), pour la ligne dépliée du volet
+	if genre == "C" then
+		local a = Trouver(ml, tonumber(c[3]) or -1)
+		if not a then return end
+		a.scores = {}
+		for _, brut in ipairs(Raid.Liste(c[4])) do
+			local nom, score, rang = brut:match("^(.-)=([%d%.]+)=(%d+)$")
+			if nom then a.scores[#a.scores + 1] = { nom = nom, score = tonumber(score), rang = tonumber(rang) } end
+		end
+		if Raid.RafraichirVote then Raid.RafraichirVote() end
+		return
+	end
 	if not n then return end
 	if genre == "S" then
 		local id, secondes = tonumber(c[3]), tonumber(c[4])

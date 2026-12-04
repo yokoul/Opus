@@ -684,6 +684,8 @@ local Raid = Opus.Raid
 local TRAINE = 600                      -- la languette reste dix minutes après la dernière annonce
 local finAnnonces                       -- quand la dernière annonce s'est finie
 local deplie                            -- la ligne dépliée du volet
+local depliAuto                         -- dépliée toute seule (pas par un clic)
+local replie                            -- celle que le joueur a repliée lui-même : elle ne se redéplie pas toute seule
 local TOI_ = "|cffff8a5ctoi|r"
 
 local function Signe (nom) return "|T" .. MEDIA .. nom .. ":14:14|t " end
@@ -759,6 +761,13 @@ local function Decrire (a)
 		end
 	end
 	local tourne = a.etat == "delai" or a.etat == "vote"
+	-- le calcul dit par le maître du butin : qui l'a en liste parmi les présents, son score, son rang
+	if a.scores and #a.scores > 0 and (tourne or a.etat == "trancher") then
+		d.scores = {}
+		for k, c in ipairs(a.scores) do
+			d.scores[k] = k .. ". " .. (c.nom == moi and "|cffff8a5ctoi|r" or Nom(c.nom)) .. " · " .. Raid.Score(c.score) .. " |cff8a8070(rang " .. c.rang .. " de sa liste)|r"
+		end
+	end
 	if a.retire and tourne then
 		d.sous, d.etiquette, d.clos = "Tu t'es retiré du vote", { "RETIRÉ", "cendre" }, "Tu t'es retiré."
 		return d
@@ -791,7 +800,7 @@ local function Decrire (a)
 			local t = { sous = "|cffff8a5cProposé à toi|r", detail = "Sans objection, il est à toi", explication = d.explication }
 			Laisser(t) Appel("info", t)
 		elseif a.candidat then
-			d.sous = "Proposé à " .. Nom(a.propose) .. " · tu es candidat"
+			d.sous = "Proposé à " .. Nom(a.propose) .. " · candidat"
 			d.explication = { "Tu l'as aussi en liste ; le calcul le propose à " .. (a.propose or "?") .. ".",
 				"Si tu penses le mériter plus, objecte avant la fin du délai : les présents voteront." }
 			local t = { sous = "Proposé à " .. Nom(a.propose) .. " · tu es candidat", explication = d.explication }
@@ -1376,7 +1385,8 @@ local function LigneDirecte (r, k)
 	f:SetScript("OnClick", function (self)
 		-- Maj+clic : le lien dans la discussion, comme ailleurs dans le jeu
 		if IsModifiedClick and IsModifiedClick("CHATLINK") and self.lien and self.lien:find("|H", 1, true) then ChatEdit_InsertLink(self.lien) return end
-		deplie = deplie ~= self.cle and self.cle or nil
+		depliAuto = nil
+		if deplie == self.cle then deplie, replie = nil, self.cle else deplie, replie = self.cle, nil end
 		volet:Remplir()
 	end)
 	-- au survol : l'infobulle de l'objet (avec ce qu'Opus y ajoute : listes, attribution du soir)
@@ -1492,7 +1502,14 @@ function Volet.RemplirDirect (r)
 	local cles = {}
 	for _, e in ipairs(liste) do cles[e.cle] = true end
 	if deplie and not cles[deplie] then deplie = nil end
-	if not deplie and liste[1] and liste[1].p == 0 then deplie = liste[1].cle end
+	if replie and not cles[replie] then replie = nil end
+	-- (ou le premier tour qui tourne : objecter, se retirer et le calcul sont dans la ligne dépliée ; pas celle que le
+	-- joueur vient de replier lui-même)
+	-- une ligne dépliée toute seule se replie quand son tour est fini : la suivante prend sa place
+	if deplie and depliAuto then
+		for _, e in ipairs(liste) do if e.cle == deplie and e.p > 2 then deplie = nil end end
+	end
+	if not deplie and liste[1] and liste[1].p <= 2 and liste[1].cle ~= replie then deplie, depliAuto = liste[1].cle, true end
 	for _, f in ipairs(r.lignes) do f:Hide() end
 	r.vide:SetShown(#liste == 0)
 	-- en pied, pour le maître du butin : le désenchanteur de la soirée, un clic pour passer au suivant
@@ -1550,6 +1567,7 @@ function Volet.RemplirDirect (r)
 		if f.cle == deplie then
 			local texte = table.concat(d.explication or {}, "\n")
 			if d.appel and d.appel.detail then texte = d.appel.detail .. (texte ~= "" and ("\n" .. texte) or "") end
+			if d.scores then texte = texte .. (texte ~= "" and "\n" or "") .. table.concat(d.scores, "\n") end
 			if texte ~= "" then f.detail:SetText(texte) f.detail:Show() h = h + 6 + f.detail:GetStringHeight() end
 			local ap = d.appel
 			local x, isec = 10, 0
