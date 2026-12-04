@@ -195,6 +195,9 @@ Verifie("les joueurs voient « aux officiers »", vuP[#vuP].etat == "trancher" a
 Verifie("pas de tour en cours (la soirée pourrait se fermer), mais à trancher", M.ToursEnCours() == 0)
 local okD = Avec(ML, function (R) return R.Decider(a3, "Mira Lune", "wish", "butin mieux partagé") end) Livrer()
 Verifie("décision : à une présente hors liste, avec motif", okD and a3.etat == "attribue" and a3.attributaire == "Mira Lune" and vuP[#vuP].attributaire == "Mira Lune")
+local voieA
+for _, e in ipairs(M.db.soiree.evenements) do if e.lettre == "A" and e.attributaire == "Mira Lune" then voieA = e.voie end end
+Verifie("notée au rapport en voie « partage »", voieA == "partage")
 print("8. fermeture, rechargement : les remises restent suivies")
 local ok2 = Avec(ML, function (R) return R.FermerSoiree() end) Livrer()
 Verifie("soirée fermée (plus de tour en cours)", ok2 == true and not M.db.ouverte)

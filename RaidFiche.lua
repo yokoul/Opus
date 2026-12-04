@@ -39,7 +39,7 @@ local MOTIFS = {
 local function RecuCeSoir ()
 	local n, s = {}, Raid.db.soiree
 	for _, e in ipairs(s and s.evenements or {}) do
-		if e.lettre == "A" and e.attributaire ~= "" and (e.voie == "wish" or e.voie == "sk") then
+		if e.lettre == "A" and e.attributaire ~= "" and (e.voie == "wish" or e.voie == "sk" or e.voie == "partage") then
 			n[e.attributaire] = (n[e.attributaire] or 0) + 1
 		end
 	end

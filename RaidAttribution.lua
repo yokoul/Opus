@@ -492,7 +492,11 @@ function Raid.Decider (a, nom, voie, motif)
 	if motif == "" then Msg("une décision demande un motif.") return false end
 	Raid.Noter("D", { proposition = a.evenementO, attributaire = nom or "", officier = Raid.MonNom(), motif = motif })
 	a.decision = true               -- une décision s'annonce toujours avec son motif
-	if voie == "wish" then
+	if voie == "wish" and nom and not (a.candidats and a.candidats[nom]) then
+		-- à un présent qui ne l'avait pas en liste : un partage du butin (voie « partage » : ses compteurs repartent de
+		-- zéro, le candidat qui ne reçoit pas n'y perd rien)
+		Attribuer(a, nom, "partage", " en partage du butin, sur décision des officiers : " .. motif)
+	elseif voie == "wish" then
 		Attribuer(a, nom, "wish", " sur décision des officiers : " .. motif)
 	elseif voie == "sk" then
 		Raid.LancerSK(a, a.lien .. " : décision des officiers (" .. motif .. "), Suicide King.", true)
@@ -634,7 +638,7 @@ Raid.Ecoute("PLAYER_LOGIN", function ()
 			a.evenementO, a.propose, par[e.id] = e.id, e.candidat, a
 		elseif e.lettre == "A" and par[e.tombe] then
 			local a = par[e.tombe]
-			a.etat = (e.voie == "wish" or e.voie == "sk") and "attribue" or e.voie
+			a.etat = (e.voie == "wish" or e.voie == "sk" or e.voie == "partage") and "attribue" or e.voie
 			a.attributaire = e.attributaire ~= "" and e.attributaire or nil
 			a.evenementA, par[e.id] = e.id, a
 		elseif e.lettre == "M" and par[e.attribution] then
