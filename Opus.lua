@@ -2,7 +2,7 @@
 local ADDON, Opus = ...
 _G.Opus = Opus
 Opus.version = "0.33.0"
-Opus.build = "0.33.0-20"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.build = "0.33.0-21"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
@@ -117,6 +117,17 @@ local function Connus ()
 	return connus
 end
 function Opus.OublierMembres () connus = nil end
+-- Le membre qui porte ce GUID ; le second retour dit si le roster donne des GUID (sinon on ne peut rien en conclure).
+function Opus.MembreParGuid (guid)
+	local donnes = false
+	for _, m in ipairs(Connus()) do
+		if m.guid then
+			donnes = true
+			if m.guid == guid then return m, true end
+		end
+	end
+	return nil, donnes
+end
 
 function Opus.TrouverMembre (nom)
 	for _, m in ipairs(Connus()) do

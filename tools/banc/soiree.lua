@@ -11,7 +11,8 @@ IsInRaid = function () return true end
 IsInGroup = function () return true end
 GetNumGroupMembers = function () return #ROSTER end
 GetRaidRosterInfo = function (n) local r = ROSTER[n] return r[1], r[2] end
-GetLootMethod = function () return "master", nil, 1 end
+local mode = "master"
+GetLootMethod = function () return mode, nil, 1 end
 UnitIsGroupLeader = function (u) return u == "player" and actif.nom == CHEF end
 UnitIsUnit = function (a, b) return b == "player" and actif.nom == ML end
 UnitExists = function () return true end
@@ -92,3 +93,16 @@ print("-- maître du butin sans Opus : le chef demande, personne ne répond")
 clients[ML] = nil
 Avec(clients[CHEF], function (R) R.db.ouverte = nil R.ref = nil R.OuvrirSoiree() end) Livrer() Temps()
 Avec(clients[CHEF], function (R) print("  durée vue par le chef sans réponse :", R.Duree("objection")) end)
+
+print("-- le chef ouvre AVANT de désigner le maître du butin, puis le désigne")
+clients[ML] = Client(ML, { duree_objection = 120, seuilGuilde = 0.6 })
+clients[CHEF] = Client(CHEF, { duree_objection = 300 })
+clients["Seliane"] = nil
+mode = "group"
+Avec(clients[CHEF], function (R) R.OuvrirSoiree() end) Livrer() Temps()
+mode = "master"
+-- le nouveau maître du butin dit où en est sa soirée (fermée, il ne la connaît pas)
+Avec(clients[ML], function (R) R.DiffuserSoiree() end) Livrer() Temps() Livrer()
+Etat("après la désignation du maître du butin")
+local okc = clients[CHEF].Raid.db.ouverte ~= nil and clients[ML].Raid.db.ouverte ~= nil
+print(okc and "  ok   la soirée ouverte par le chef est reprise par le maître du butin" or "  ÉCHEC la soirée s'est fermée")

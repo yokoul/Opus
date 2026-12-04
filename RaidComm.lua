@@ -95,6 +95,12 @@ local function Recevoir_G (de, c)
 	if ouverte and not (o and o.debut == debut) then
 		Raid.db.ouverte = { debut = debut or time(), par = Raid.ref.par or de, ml = de }
 		Msg("soirée de guilde ouverte par " .. (Raid.ref.par or de) .. (Raid.ref.par ~= de and (", menée par " .. de .. ", maître du butin") or "") .. ".")
+	elseif not ouverte and o and not o.ml and not o.demande and Raid.PeutMenerSoiree() then
+		-- La soirée a été ouverte ici avant qu'il ne soit maître du butin (on ouvre, puis on le désigne) : il ne la
+		-- connaît pas, et son « fermée » la fermait chez tout le monde. On lui demande de la reprendre, une fois.
+		o.demande = true
+		Raid.DemanderAuMaitre("ouvrir", de)
+		return
 	elseif not ouverte and o then
 		Raid.db.ouverte = nil
 		Msg("soirée de guilde fermée par " .. de .. ", maître du butin.")

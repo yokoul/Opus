@@ -7,6 +7,34 @@ local Msg = Raid.Msg
 
 local POIDS = { "perso", "perdues", "dernier", "gain" }   -- dans l'ordre de l'enregistrement P
 
+-- Les noms du site, remis comme le roster les écrit : « Légende urbaine » sur le site et « Légende Urbaine » en jeu,
+-- c'est le même personnage (sinon il comptait comme absent sur tous ses souhaits). Majuscules et accents majuscules.
+local function Plie (s)
+	return (s:lower():gsub("\195([\128-\158])", function (c) return "\195" .. string.char(c:byte() + 32) end))
+end
+local function Recaler (i)
+	local roster = {}
+	for _, m in ipairs(Raid.Membres()) do roster[Plie(m.nom)] = m.nom end
+	local vers = {}
+	for nom in pairs(i.joueurs) do
+		local vrai = roster[Plie(nom)]
+		if vrai and vrai ~= nom and not i.joueurs[vrai] then vers[nom] = vrai end
+	end
+	for _, nom in ipairs(i.de) do
+		local vrai = roster[Plie(nom)]
+		if vrai and vrai ~= nom then vers[nom] = vers[nom] or vrai end
+	end
+	if not next(vers) then return end
+	for nom, vrai in pairs(vers) do
+		if i.joueurs[nom] then i.joueurs[vrai], i.joueurs[nom] = i.joueurs[nom], nil end
+	end
+	for _, candidats in pairs(i.souhaits) do
+		for _, c in ipairs(candidats) do c.nom = vers[c.nom] or c.nom end
+	end
+	for k, nom in ipairs(i.sk) do i.sk[k] = vers[nom] or nom end
+	for k, nom in ipairs(i.de) do i.de[k] = vers[nom] or nom end
+end
+
 local function Nombre (v, min, max)
 	v = tonumber(v)
 	if not v or v ~= v or (min and v < min) or (max and v > max) then return nil end
@@ -68,6 +96,7 @@ function Raid.DecoderInstantane (texte)
 	for _, nom in ipairs(i.sk) do
 		if not i.joueurs[nom] then return nil, "Suicide King : " .. nom .. " n'est pas dans les joueurs" end
 	end
+	Recaler(i)
 	return i
 end
 
@@ -91,17 +120,29 @@ function Raid.MembresDuRaid ()
 	-- relu au plus une fois par seconde (les fenêtres le demandent à chaque rafraîchissement), et dès que le groupe change
 	if duRaid and GetTime() - duRaidA < 1 then return duRaid end
 	local liste = {}
-	local function Ajouter (nom)
+	local maGuilde = GetGuildInfo and GetGuildInfo("player")
+	-- D'abord par le GUID du personnage, le même dans le roster : un invité qui porte le prénom d'un membre absent
+	-- n'est pas ce membre (il comptait comme présent, candidat et électeur). Sans GUID, par la guilde que le jeu donne
+	-- à l'unité ; à défaut seulement, par le nom.
+	local function Ajouter (nom, unite)
 		if not nom then return end
+		local guid = unite and UnitGUID and UnitGUID(unite)
+		if guid and Opus.MembreParGuid then
+			local m, donnes = Opus.MembreParGuid(guid)
+			if m then liste[#liste + 1] = { nom = m.nom, sur = true } return end
+			if donnes then liste[#liste + 1] = { nom = Raid.Court(nom), sur = false } return end
+		end
+		local sienne = unite and GetGuildInfo and GetGuildInfo(unite)
+		if sienne and maGuilde and sienne ~= maGuilde then liste[#liste + 1] = { nom = Raid.Court(nom), sur = false } return end
 		local m = Raid.Identifier(nom, true)
 		liste[#liste + 1] = { nom = m and m.nom or Raid.Court(nom), sur = m and true or false }
 	end
 	if IsInRaid() then
-		for n = 1, GetNumGroupMembers() or 0 do Ajouter((GetRaidRosterInfo(n))) end
+		for n = 1, GetNumGroupMembers() or 0 do Ajouter((GetRaidRosterInfo(n)), "raid" .. n) end
 	elseif IsInGroup() then
 		for _, u in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
 			local prenom, famille = UnitName(u)
-			if prenom then Ajouter(famille and famille ~= "" and (prenom .. "-" .. famille) or prenom) end
+			if prenom then Ajouter(famille and famille ~= "" and (prenom .. "-" .. famille) or prenom, u) end
 		end
 	end
 	duRaid, duRaidA = liste, GetTime()
