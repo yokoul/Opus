@@ -660,12 +660,18 @@ end)
 
 Raid.Commande("trancher", "trancher <n>", "la décision des officiers pour l'annonce n° n (après un vote renversé ou un rechargement)", function (texte)
 	local a = Raid.attributions[tonumber(texte) or 0]
-	if not a then Msg("usage : /opus raid trancher <n> (les numéros : /opus raid objections)") return end
+	if not a then Msg("usage : /opus raid trancher <n> (les numéros : /opus raid soir)") return end
 	if a.etat ~= "trancher" then Msg("rien à trancher pour #" .. a.n .. ".") return end
 	Raid.OuvrirDecision(a)
 end)
 
-Raid.Commande("objections", "objections", "les annonces de la soirée et leur état", function ()
-	if #Raid.attributions == 0 then Msg("aucune annonce ce soir.") return end
-	for _, a in ipairs(Raid.attributions) do DEFAULT_CHAT_FRAME:AddMessage("  " .. a.lien .. " : " .. Raid.EtatAttribution(a)) end
+-- (« objections », l'ancien nom de la commande, marche encore : Raid.lua)
+local ETATS = { delai = "délai d'objection", vote = "vote", sk = "Suicide King", trancher = "aux officiers", attribue = "attribué", de = "désenchanté", banque = "banque" }
+Raid.Commande("soir", "soir", "les objets de la soirée et leur état (la même liste que l'onglet « Ce soir »)", function ()
+	local soir = Raid.ButinDuSoir and Raid.ButinDuSoir() or {}
+	if #soir == 0 then Msg("aucune annonce ce soir.") return end
+	for _, e in ipairs(soir) do
+		DEFAULT_CHAT_FRAME:AddMessage("  " .. (e.lien or "?") .. " : " .. (e.a and Raid.EtatAttribution(e.a)
+			or ("#" .. (e.n or "?") .. " " .. (ETATS[e.etat] or e.etat or "?") .. (e.qui and e.qui ~= "" and (" » " .. e.qui) or ""))))
+	end
 end)

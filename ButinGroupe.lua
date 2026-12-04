@@ -494,7 +494,7 @@ function Opus.RafraichirButinGroupe ()
 		elseif GetTime() - (t.debut or 0) > 1 then enFenetre[#enFenetre + 1] = t end
 	end
 	-- avec le volet (Volet.lua), les jets s'y suivent : plus de fenêtre de secours
-	if Opus.db and not (Opus.db.volet and Opus.db.volet.ancien) then enFenetre = {} end
+	enFenetre = {}
 	if #enFenetre == 0 then
 		if f then f:Hide() end
 		return

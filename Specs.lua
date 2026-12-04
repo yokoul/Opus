@@ -1,4 +1,4 @@
--- Specs.lua : la spécialisation de chacun, pour l'onglet Roster
+-- Specs.lua : la spécialisation de chacun, pour la vue « Composition » de l'onglet Guilde
 -- Sur Forever, chaque classe a trois arbres de talents (comme à l'époque) et pas de spécialisation à choisir : la « spé »
 -- d'un joueur est l'arbre où il a mis le plus de points. Le jeu ne la donne que pour soi (C_Traits, comme les en-têtes
 -- d'arbres de la fenêtre des talents) : chaque membre qui a l'addon partage la sienne (Partage.lua), à la connexion,

@@ -1,4 +1,4 @@
--- PageRoster.lua : la composition de la guilde. À gauche les classes (effectif, spés, rôles), à droite les membres de la
+-- PageRoster.lua : la composition de la guilde (vue « Composition » de l'onglet Guilde). À gauche les classes (effectif, spés, rôles), à droite les membres de la
 -- classe choisie (ou de toutes), triables par colonne ; un clic sur un membre ouvre sa fiche (onglet Guilde). Les spés
 -- sont celles qu'annonce l'addon de chacun (Specs.lua).
 local _, Opus = ...
@@ -214,4 +214,6 @@ local function Construire (cadre, barre)
 	cadre.vide:SetText("Personne avec ce filtre.")
 end
 
-Opus.Page("roster", "Roster", Construire, Rafraichir, function (_, d) decalage = decalage - d * 2 end)
+-- La composition n'est plus un onglet à part : c'est la vue « Composition » de l'onglet Guilde (PageGuilde.lua), qui
+-- lui donne son cadre et un bandeau pour ses filtres.
+Opus.Composition = { Construire = Construire, Rafraichir = Rafraichir, Molette = function (d) decalage = decalage - d * 2 end }

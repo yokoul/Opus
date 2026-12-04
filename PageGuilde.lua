@@ -10,7 +10,7 @@ local tousNiveaux = false              -- fiche : la liste de tous ses niveaux e
 local PERSOS_MAX = 8                   -- persos du même joueur montrés dans la fiche
 
 local VUES = {
-	{ "voies", "Par voie" }, { "enligne", "En ligne" }, { "mouvements", "Calendrier" }, { "tout", "Journal" }, { "grades", "Grades" },
+	{ "voies", "Par voie" }, { "enligne", "En ligne" }, { "composition", "Composition" }, { "mouvements", "Calendrier" }, { "tout", "Journal" }, { "grades", "Grades" },
 }
 local JOURNAL = { tout = true, mouvements = true, grades = true }
 
@@ -287,11 +287,24 @@ end
 -- la page
 ------------------------------------------------------------------------
 
+local HAUT_FILTRES = 30                -- le bandeau des filtres de la composition, sous les vues
+
 local function Rafraichir (cadre)
 	cadre.vue:Maj()
 	cadre.retour:SetShown(fiche ~= nil)
 	cadre.vue:SetShown(fiche == nil)
 	cadre.fiche:SetShown(fiche ~= nil)
+	-- la composition (PageRoster.lua) : classes, spés, rôles ; elle a son propre cadre et ses filtres
+	local composition = not fiche and vue == "composition" and cadre.composition ~= nil
+	if cadre.composition then cadre.composition:SetShown(composition) end
+	if composition then
+		for i = 1, LIGNES do lignes[i]:Hide() end
+		cadre.ascenseur:Hide()
+		cadre.vide:Hide()
+		cadre.calendrier:Hide()
+		cadre.info:SetText("")
+		return HAUT_FILTRES + (Opus.Composition.Rafraichir(cadre.composition.corps) or 0)
+	end
 	-- les arrivées et départs : en calendrier (Calendrier.lua)
 	local calendrier = not fiche and vue == "mouvements"
 	cadre.calendrier:SetShown(calendrier)
@@ -356,6 +369,18 @@ end
 
 local function Construire (cadre, barre)
 	local largeur = Opus.LARGEUR - 30
+	-- la vue « Composition » : son bandeau (les filtres : tous, niveau 60, raiders, en ligne), puis son corps
+	if Opus.Composition then
+		local c = CreateFrame("Frame", nil, cadre)
+		c:SetAllPoints()
+		c.filtres = CreateFrame("Frame", nil, c)
+		c.filtres:SetPoint("TOPLEFT", 0, 0) c.filtres:SetPoint("TOPRIGHT", 0, 0) c.filtres:SetHeight(HAUT_FILTRES - 4)
+		c.corps = CreateFrame("Frame", nil, c)
+		c.corps:SetPoint("TOPLEFT", 0, -HAUT_FILTRES) c.corps:SetPoint("BOTTOMRIGHT", 0, 0)
+		Opus.Composition.Construire(c.corps, c.filtres)
+		c:Hide()
+		cadre.composition = c
+	end
 
 	cadre.vue = Opus.Onglets(barre, VUES, function () return vue end, function (v) vue, decalage = v, 0 Opus.Rafraichir() end)
 	cadre.retour = Opus.Bouton(barre, "Retour", 100, function () fiche = nil Opus.Rafraichir() end)
@@ -484,4 +509,7 @@ function Opus.OuvrirGuilde (v, nom)
 	Opus.Fenetre(true)
 end
 
-Opus.Page("guilde", "Guilde", Construire, Rafraichir, function (_, d) if not fiche then decalage = decalage - d * 2 end end)
+Opus.Page("guilde", "Guilde", Construire, Rafraichir, function (_, d)
+	if fiche then return end
+	if vue == "composition" and Opus.Composition then Opus.Composition.Molette(d) else decalage = decalage - d * 2 end
+end)

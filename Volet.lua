@@ -204,29 +204,6 @@ end
 -- les données de la démonstration
 ------------------------------------------------------------------------
 
-local DEMO = {
-	titre = "Butin", lieu = "Cœur du Magma · Garr",
-	appel = {
-		nom = "Anneau d'obsidienne", icone = Icone(19147), qualite = 4,
-		resume = "Suicide King · tu es 2e de la liste",
-		duree = 30,
-	},
-	lignes = {
-		{ nom = "Ceinture de braises", icone = Icone(19137), qualite = 4,
-		  sous = Classe("Seliane", "DRUID") .. " ou " .. Classe("Vorthas", "WARLOCK") .. " · 5 sur 9 ont voté", etiquette = "VOTER", sens = "toi" },
-		{ nom = "Gantelets de flammèche", icone = Icone(19143), qualite = 4,
-		  sous = Classe("Brannok", "WARRIOR") .. " · liste 1 sur 2", etiquette = "DÉLAI 0:48", sens = "attente" },
-		{ nom = "Fragment de cœur ardent", icone = "Interface\\Icons\\INV_Misc_Gem_Ruby_01", qualite = 4,
-		  sous = "remis à " .. Classe("Seliane", "DRUID"), sens = "rendu", pale = 0.55 },
-		{ nom = "Jambières de lave", icone = "Interface\\Icons\\INV_Pants_04", qualite = 4,
-		  sous = "plaque · ne te concerne pas", pale = 0.4 },
-	},
-	liste = {
-		"|cffa335eeBottes de l'arcaniste|r · rang 1 · Baron Geddon",
-		"|cffa335eeTalisman d'éphémère|r · rang 3 · Ragnaros",
-	},
-}
-
 ------------------------------------------------------------------------
 -- les appels : ce qui attend le joueur, et ce qu'on lui dit
 ------------------------------------------------------------------------
@@ -239,11 +216,9 @@ local DEMO = {
 --   candidats = { { nom, classe, clic } }, sansReponse = texte (et fonction auSansReponse), apres }
 -- Une seule banderole à la fois : les décisions d'abord (celle qui finit le plus tôt), puis les infos, puis les résultats.
 local appels = {}
-local Demo = {}                         -- la démonstration (en bas du fichier)
+local Demo = {}                         -- generation : celle des essais (/opus volet essai), pour qu'un essai chasse le précédent
 local montre                            -- l'appel dans la banderole
 local languette, banderole, volet
-local etatForce                         -- /opus volet etat : le signe imposé, pour l'essai
-local reponse                           -- la réponse du joueur au Suicide King de la démonstration
 local derniereDecision                  -- pour refermer le volet non épinglé, un moment après
 local GLISSE = 0.2                      -- la durée d'une entrée ou d'une sortie
 
@@ -262,7 +237,6 @@ local function PourToi ()
 	return n
 end
 local function Etat ()
-	if etatForce then return etatForce end
 	if PourToi() > 0 then return "toi" end
 	for _, a in pairs(appels) do if not a.clos then return "cours" end end
 	return "repos"
@@ -334,8 +308,8 @@ local function PoserLanguette ()
 	l.gemme:SetDesaturated(etat == "repos") l.gemme:SetAlpha(etat == "repos" and 0.5 or 1)
 	local n = 0
 	for _, a in pairs(appels) do if not a.clos then n = n + 1 end end
-	if etat == "toi" then l.compte:SetText(etatForce and 2 or PourToi()) l.compte:SetTextColor(C.braiseTexte[1], C.braiseTexte[2], C.braiseTexte[3])
-	elseif etat == "cours" then l.compte:SetText(etatForce and 4 or n) l.compte:SetTextColor(C.orVif[1], C.orVif[2], C.orVif[3])
+	if etat == "toi" then l.compte:SetText(PourToi()) l.compte:SetTextColor(C.braiseTexte[1], C.braiseTexte[2], C.braiseTexte[3])
+	elseif etat == "cours" then l.compte:SetText(n) l.compte:SetTextColor(C.orVif[1], C.orVif[2], C.orVif[3])
 	else l.compte:SetText("") end
 	local ouvert = volet and volet:IsShown() and not volet.sortant
 	l.fleche:SetTexture(ouvert and "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up" or "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
@@ -365,7 +339,7 @@ function Volet.Ouvrir (ouvrir)
 		if banderole:IsShown() then Glisser(banderole, false, LARGEUR_B) end
 	else
 		-- refermé : la languette s'en va s'il n'y a pas de butin (ouvert à la demande, hors raid)
-		Glisser(volet, false, LARGEUR, function () volet.sortant = nil Choisir() if not Reglages().ancien then Volet.Synchroniser() end end)
+		Glisser(volet, false, LARGEUR, function () volet.sortant = nil Choisir() Volet.Synchroniser() end)
 		-- la fiche de décision collée au volet part avec lui
 		local fiche = _G.OpusRaidFiche
 		if fiche and fiche:IsShown() and fiche.opusVolet then fiche:Hide() end
@@ -618,80 +592,6 @@ end
 
 local INTERIEUR = LARGEUR - 14 - 20     -- la largeur utile, entre les bords du cuir
 
--- Une ligne du registre : gravée (un filet clair dessus, un filet noir dessous), liseré braise quand c'est à toi.
-local function Ligne (parent, d, haut)
-	local f = CreateFrame("Frame", nil, parent)
-	f:SetSize(INTERIEUR, 50)
-	f:SetPoint("TOPLEFT", 0, haut)
-	f.dessus = Aplat(f, C.orVif, 0.08) f.dessus:SetHeight(1) f.dessus:SetPoint("TOPLEFT") f.dessus:SetPoint("TOPRIGHT")
-	f.dessous = Aplat(f, C.encre, 0.8) f.dessous:SetHeight(1) f.dessous:SetPoint("BOTTOMLEFT") f.dessous:SetPoint("BOTTOMRIGHT")
-	if d.sens == "toi" then
-		f.lisere = Aplat(f, C.braise, 1) f.lisere:SetWidth(3) f.lisere:SetPoint("TOPLEFT", 0, -1) f.lisere:SetPoint("BOTTOMLEFT", 0, 1)
-	end
-	f.cadre = Cadre(f, d.icone, 36) f.cadre:SetPoint("LEFT", 8, 0)
-	f.nom = Texte(f, "Nom") f.nom:SetPoint("TOPLEFT", 52, -8) f.nom:SetText(d.nom) f.nom:SetTextColor(Qualite(d.qualite))
-	f.sous = Texte(f, "Texte", C.pale) f.sous:SetPoint("BOTTOMLEFT", 52, 8) f.sous:SetText(d.sous)
-	if d.etiquette then
-		f.etiquette = Etiquette(f, d.etiquette, d.sens) f.etiquette:SetPoint("RIGHT", -6, 0)
-		f.nom:SetPoint("TOPRIGHT", -(f.etiquette:GetWidth() + 12), -8)
-	elseif d.sens then
-		f.signe = Image(f, SIGNES[d.sens] .. ".tga", 14, 14) f.signe:SetPoint("RIGHT", -8, 0)
-	end
-	if d.pale then f:SetAlpha(d.pale) end
-	return f
-end
-
--- La ligne dépliée de l'appel : trois faits, puis la zone d'action encadrée de braise.
-local function LigneAppel (parent, haut)
-	local a = DEMO.appel
-	local f = CreateFrame("Frame", nil, parent)
-	f:SetSize(INTERIEUR, 214)
-	f:SetPoint("TOPLEFT", 0, haut)
-	f.fond = Aplat(f, C.encre, 0.55, "BACKGROUND") f.fond:SetAllPoints()
-	f.dessus = Aplat(f, C.orVif, 0.16) f.dessus:SetHeight(1) f.dessus:SetPoint("TOPLEFT") f.dessus:SetPoint("TOPRIGHT")
-	f.lisere = Aplat(f, C.braise, 1) f.lisere:SetWidth(3) f.lisere:SetPoint("TOPLEFT", 0, -1) f.lisere:SetPoint("BOTTOMLEFT", 0, 1)
-	f.cadre = Cadre(f, a.icone, 36) f.cadre:SetPoint("TOPLEFT", 8, -7)
-	f.nom = Texte(f, "Nom") f.nom:SetPoint("TOPLEFT", 52, -9) f.nom:SetText(a.nom) f.nom:SetTextColor(Qualite(a.qualite))
-	f.sous = Texte(f, "Texte", C.pale) f.sous:SetPoint("TOPLEFT", 52, -28) f.sous:SetText("Hors liste · Suicide King")
-	f.etiquette = Etiquette(f, "À TOI", "toi") f.etiquette:SetPoint("TOPRIGHT", -6, -15)
-	f.declare = Etiquette(f, "DÉCLARÉ", "attente") f.declare:SetPoint("TOPRIGHT", -6, -15)
-	f.passe = Etiquette(f, "PASSÉ", "cendre") f.passe:SetPoint("TOPRIGHT", -6, -15)
-
-	f.phrase = Texte(f, "Texte", C.parchemin) f.phrase:SetPoint("TOPLEFT", 10, -54) f.phrase:SetPoint("TOPRIGHT", -8, -54)
-	f.phrase:SetWordWrap(true)
-	f.phrase:SetText("Si tu te déclares, tu passes en tête : " .. Classe("Vorthas", "WARLOCK") .. " et " .. Classe("Brannok", "WARRIOR") .. " sont derrière toi.")
-
-	-- trois faits, séparés par des filets
-	local faits = { { "GAIN (PAWN)", "+6 %", C.mousse }, { "REMPLACE", "|cff0070ddBague de l'aube|r" }, { "TON RANG SK", "2 sur 9" } }
-	local l3 = (INTERIEUR - 16) / 3
-	local haut3 = Aplat(f, C["or"], 0.22) haut3:SetHeight(1) haut3:SetPoint("TOPLEFT", 8, -92) haut3:SetPoint("TOPRIGHT", -8, -92)
-	local bas3 = Aplat(f, C["or"], 0.22) bas3:SetHeight(1) bas3:SetPoint("TOPLEFT", 8, -134) bas3:SetPoint("TOPRIGHT", -8, -134)
-	for i, fait in ipairs(faits) do
-		local x = 8 + (i - 1) * l3
-		local lib = Texte(f, "Etiquette", C.poussiere) lib:SetPoint("TOPLEFT", x + 4, -98) lib:SetText(fait[1])
-		local val = Texte(f, i == 2 and "Texte" or "Chiffre", fait[3] or C.parchemin) val:SetPoint("TOPLEFT", x + 4, -112) val:SetText(fait[2])
-		if i > 1 then local s = Aplat(f, C["or"], 0.22) s:SetWidth(1) s:SetPoint("TOPLEFT", x, -92) s:SetPoint("BOTTOMLEFT", f, "TOPLEFT", x, -134) end
-	end
-
-	-- la zone d'action : c'est là qu'on agit
-	local z = CreateFrame("Frame", nil, f, "BackdropTemplate")
-	z:SetPoint("TOPLEFT", 8, -142) z:SetPoint("TOPRIGHT", -8, -142) z:SetHeight(64)
-	z:SetBackdrop({ bgFile = BLANC8, edgeFile = BLANC8, edgeSize = 1 })
-	z:SetBackdropColor(C.braise[1], C.braise[2], C.braise[3], 0.08)
-	z:SetBackdropBorderColor(C.braiseBord[1], C.braiseBord[2], C.braiseBord[3], 1)
-	z.signe = Image(z, "Rubis.tga", 16, 16) z.signe:SetPoint("TOPLEFT", 8, -6)
-	z.titre = Texte(z, "Etiquette", C.braiseTexte) z.titre:SetPoint("TOPLEFT", 30, -9) z.titre:SetText("À TOI DE DÉCIDER")
-	z.temps = Texte(z, "Texte", C.parchemin) z.temps:SetPoint("TOPRIGHT", -8, -6) z.temps:SetJustifyH("RIGHT")
-	z.oui = BoutonPrincipal(z, "JE LE VEUX", function () Demo.Repondre("pris") end)
-	z.oui:SetPoint("BOTTOMLEFT", 8, 6)
-	z.non = BoutonSecond(z, "PASSER", function () Demo.Repondre("passe") end)
-	z.non:SetPoint("LEFT", z.oui, "RIGHT", 14, 0)
-	z.note = Texte(z, "Petit", C.poussiere) z.note:SetPoint("BOTTOMRIGHT", -8, 12) z.note:SetJustifyH("RIGHT") z.note:SetText("sans réponse : passe")
-	z.rendu = Texte(z, "Texte", C.mousse) z.rendu:SetPoint("BOTTOMLEFT", 30, 14)
-	f.zone = z
-	return f
-end
-
 local function CreerVolet ()
 	local v = CreateFrame("Frame", "OpusVolet", UIParent)
 	v:SetSize(LARGEUR, HAUTEUR) v:SetFrameStrata("HIGH") v:SetToplevel(true) v:EnableMouse(true)
@@ -702,8 +602,8 @@ local function CreerVolet ()
 	-- en-tête : l'emblème, le titre, ce qui t'attend
 	local emb = c:CreateTexture(nil, "ARTWORK") emb:SetTexture("Interface\\AddOns\\Opus\\Media\\Embleme")
 	emb:SetSize(40, 40) emb:SetPoint("TOPLEFT", 2, 0)
-	local titre = Texte(c, "Titre", C.orVif) titre:SetPoint("TOPLEFT", 52, -2) titre:SetText(string.upper(DEMO.titre))
-	v.lieu = Texte(c, "Texte", C.pale) v.lieu:SetPoint("TOPLEFT", 52, -22) v.lieu:SetText(DEMO.lieu)
+	local titre = Texte(c, "Titre", C.orVif) titre:SetPoint("TOPLEFT", 52, -2) titre:SetText("BUTIN")
+	v.lieu = Texte(c, "Texte", C.pale) v.lieu:SetPoint("TOPLEFT", 52, -22) v.lieu:SetText("")
 	-- l'épingle : le volet reste ouvert (même en combat) tant qu'elle est mise
 	local ep = CreateFrame("Button", nil, c)
 	ep:SetSize(18, 18) ep:SetPoint("BOTTOMRIGHT", 0, -2) ep:SetFrameLevel(c:GetFrameLevel() + 5)
@@ -741,36 +641,19 @@ local function CreerVolet ()
 	local sep = c:CreateTexture(nil, "ARTWORK") sep:SetTexture(MEDIA .. "Separateur.tga")
 	sep:SetPoint("TOPLEFT", -4, -78) sep:SetPoint("TOPRIGHT", 4, -78) sep:SetHeight(14)
 
-	-- le registre
-	local r = CreateFrame("Frame", nil, c)
-	r:SetPoint("TOPLEFT", 0, -96) r:SetPoint("TOPRIGHT", 0, -96) r:SetHeight(400)
-	v.appel = LigneAppel(r, 0)
-	local y = -216
-	for _, d in ipairs(DEMO.lignes) do Ligne(r, d, y) y = y - 50 end
-	v.registre = r
-	-- le registre en direct : les annonces du maître du butin (plus bas, « le butin en direct »)
+	-- le registre : les annonces du maître du butin, les jets de groupe (plus bas, « le butin en direct »)
 	v.direct = CreateFrame("Frame", nil, c)
 	v.direct:SetPoint("TOPLEFT", 0, -96) v.direct:SetPoint("BOTTOMRIGHT", 0, 0)
 	v.direct.lignes = {}
 	v.direct.vide = Texte(v.direct, "Texte", C.poussiere) v.direct.vide:SetPoint("TOPLEFT", 8, -14)
 	v.direct.vide:SetText("Rien en cours. Les annonces du maître du butin arrivent ici.")
 	v.direct.plus = Texte(v.direct, "Petit", C.poussiere) v.direct.plus:SetPoint("BOTTOMLEFT", 8, 2)
-	v.ailleurs = Texte(c, "Texte", C.poussiere) v.ailleurs:SetPoint("TOPLEFT", 8, -110)
-	v.ailleurs:SetText("Démonstration : seul l'onglet Objets est rempli.")
 	-- Ma liste et Ce soir : un titre, des lignes courtes (rang, icône, objet, état), une note
 	v.simple = CreateFrame("Frame", nil, c)
 	v.simple:SetPoint("TOPLEFT", 0, -96) v.simple:SetPoint("BOTTOMRIGHT", 0, 0)
 	v.simple.titre = Texte(v.simple, "Etiquette", C.pale) v.simple.titre:SetPoint("TOPLEFT", 8, -6) v.simple.titre:SetPoint("RIGHT", -8, 0)
 	v.simple.note = Texte(v.simple, "Texte", C.poussiere) v.simple.note:SetWordWrap(true) v.simple.note:SetWidth(INTERIEUR - 16)
 	v.simple.lignes = {}
-
-	-- en pied : ce qui reste à tomber sur ta liste
-	v.pied = CreateFrame("Frame", nil, c) v.pied:SetAllPoints()
-	local pied = Aplat(v.pied, C["or"], 0.22) pied:SetHeight(1) pied:SetPoint("BOTTOMLEFT", 0, 56) pied:SetPoint("BOTTOMRIGHT", 0, 56)
-	local lib = Texte(v.pied, "Etiquette", C.poussiere) lib:SetPoint("BOTTOMLEFT", 6, 40) lib:SetText("SUR TA LISTE, ENCORE À TOMBER")
-	for i, t in ipairs(DEMO.liste) do
-		local s = Texte(v.pied, "Texte", C.pale) s:SetPoint("BOTTOMLEFT", 6, 40 - i * 18) s:SetText(t)
-	end
 
 	v.onglet = 1
 	v.Remplir = function (self)
@@ -779,53 +662,14 @@ local function CreerVolet ()
 			if i == self.onglet then o.texte:SetTextColor(C.encreTexte[1], C.encreTexte[2], C.encreTexte[3])
 			else o.texte:SetTextColor(C.pale[1], C.pale[2], C.pale[3]) end
 		end
-		-- la démonstration montre son registre figé ; sinon, le butin en direct
-		local demo = Demo.actif
-		self.registre:SetShown(demo and self.onglet == 1) self.pied:SetShown(demo)
-		self.direct:SetShown(not demo and self.onglet == 1)
-		self.ailleurs:SetShown(demo and self.onglet ~= 1)
-		self.simple:SetShown(not demo and self.onglet ~= 1)
-		if not demo and self.onglet ~= 1 then Volet.RemplirSimple(self.simple, self.onglet) end
-		self.lieu:SetText(demo and DEMO.lieu or (GetRealZoneText and GetRealZoneText() or ""))
-		if not demo then
-			local n = PourToi()
-			self.attend:SetText(n > 0 and (n .. " pour toi") or "")
-			if Volet.RemplirDirect then Volet.RemplirDirect(self.direct) end
-			return
-		end
-		local z = self.appel.zone
+		self.direct:SetShown(self.onglet == 1)
+		self.simple:SetShown(self.onglet ~= 1)
+		if self.onglet ~= 1 then Volet.RemplirSimple(self.simple, self.onglet) end
+		self.lieu:SetText(GetRealZoneText and GetRealZoneText() or "")
 		local n = PourToi()
 		self.attend:SetText(n > 0 and (n .. " pour toi") or "")
-		local a = self.appel
-		a.lisere:SetShown(not reponse)
-		a.etiquette:SetShown(not reponse) a.declare:SetShown(reponse == "pris") a.passe:SetShown(reponse == "passe")
-		z.oui:SetShown(not reponse) z.non:SetShown(not reponse) z.note:SetShown(not reponse)
-		z.temps:Show()
-		-- après la réponse, la zone se calme : sablier d'acier si tu es déclaré (on attend la fin du tour),
-		-- cendre si tu passes ; le vert reste pour ce qui est tranché
-		if reponse == "pris" then
-			z:SetBackdropColor(0, 0, 0, 0.25) z:SetBackdropBorderColor(Hex("#5a606a"))
-			z.signe:SetTexture(MEDIA .. "Sablier.tga") z.signe:Show()
-			z.titre:SetText("TU ES DÉCLARÉ") z.titre:SetTextColor(C.acier[1], C.acier[2], C.acier[3])
-			z.rendu:SetText("Résultat à la fin du tour.") z.rendu:SetTextColor(C.pale[1], C.pale[2], C.pale[3])
-		elseif reponse == "passe" then
-			z:SetBackdropColor(0, 0, 0, 0.25) z:SetBackdropBorderColor(C.cendre[1], C.cendre[2], C.cendre[3])
-			z.signe:Hide()
-			z.titre:SetText("TU PASSES") z.titre:SetTextColor(C.poussiere[1], C.poussiere[2], C.poussiere[3])
-			z.rendu:SetText("")
-		else
-			z:SetBackdropColor(C.braise[1], C.braise[2], C.braise[3], 0.08) z:SetBackdropBorderColor(C.braiseBord[1], C.braiseBord[2], C.braiseBord[3])
-			z.signe:SetTexture(MEDIA .. "Rubis.tga") z.signe:Show()
-			z.titre:SetText("À TOI DE DÉCIDER") z.titre:SetTextColor(C.braiseTexte[1], C.braiseTexte[2], C.braiseTexte[3])
-			z.rendu:SetText("")
-		end
+		if self.onglet == 1 and Volet.RemplirDirect then Volet.RemplirDirect(self.direct) end
 	end
-	-- le décompte de la zone d'action : celui de l'appel du Suicide King, s'il court
-	v:SetScript("OnUpdate", function (self)
-		local a = appels.sk
-		local reste = a and a.fin and not a.clos and (a.fin - GetTime())
-		self.appel.zone.temps:SetText(reste and reste > 0 and ("encore |cfff1e6cf" .. Temps(reste) .. "|r") or "")
-	end)
 	v:SetScript("OnShow", function (self) self:Remplir() end)
 	v:Hide()
 	volet = v
@@ -1300,11 +1144,9 @@ function Volet.SourcesML (sources)
 end
 function Volet.AFaireML () return afaireML end
 
--- le corps s'ouvre : le volet aussi (à la place de la fenêtre du butin d'avant)
-local AncienMontrer = Raid.MontrerButin
+-- le corps s'ouvre : le volet aussi (il a remplacé la fenêtre du butin d'avant)
 Raid.MontrerButin = function ()
-	if OpusDB and OpusDB.volet and OpusDB.volet.ancien then return AncienMontrer() end
-	if #ObjetsML() == 0 then return AncienMontrer() end   -- le message « aucun objet relevé »
+	if #ObjetsML() == 0 then Opus.Msg("aucun objet relevé : ouvre le corps du boss en maître du butin.") return end
 	Volet.Creer()
 	languette:Show()
 	if not volet:IsShown() or volet.sortant then
@@ -1380,7 +1222,7 @@ end
 
 local function HabillerFiche ()
 	local fiche = _G.OpusRaidFiche
-	if not fiche or (OpusDB and OpusDB.volet and OpusDB.volet.ancien) then return end
+	if not fiche then return end
 	if not fiche.opusVolet then
 		fiche.opusVolet = true
 		if fiche.SetBackdrop then fiche:SetBackdrop(nil) end
@@ -1413,7 +1255,7 @@ end
 local AncienneFiche = Raid.OuvrirFiche
 Raid.OuvrirFiche = function (...)
 	AncienneFiche(...)
-	if not (OpusDB and OpusDB.volet and OpusDB.volet.ancien) then HabillerFiche() Accrocher() end
+	HabillerFiche() Accrocher()
 end
 -- les lignes de candidats se créent au fil des rafraîchissements : elles s'habillent aussi
 local AncienRafraichirFiche = Raid.RafraichirFiche
@@ -1435,7 +1277,6 @@ local entrees = {}                      -- les lignes du volet : { cle, d, p, or
 -- Les annonces → les appels. Un appel qui disparaît en laissant une réponse (« Tu passes ») la montre deux secondes.
 local derniereSync
 function Volet.Synchroniser ()
-	if Reglages().ancien then return end
 	local maintenant = GetTime()
 	-- plusieurs événements dans la même image : une seule passe, juste après (rien ne se perd)
 	if derniereSync == maintenant then
@@ -1456,12 +1297,6 @@ function Volet.Synchroniser ()
 	local enCours = false
 	for _, a in ipairs(Raid.annonces) do if not a.finie then enCours = true end end
 	if enCours then finAnnonces = nil elseif #Raid.annonces > 0 and not finAnnonces then finAnnonces = maintenant end
-	-- une vraie annonce met fin à la démonstration
-	if (#Raid.annonces > 0 or #jets > 0 or #ObjetsML() > 0) and Demo.actif then
-		Demo.actif = nil Demo.generation = (Demo.generation or 0) + 1
-		for id in pairs(appels) do if id:sub(1, 1) ~= "r" and id:sub(1, 1) ~= "j" then appels[id] = nil end end
-		montre = nil
-	end
 	local vus = {}
 	-- pendant la passe, les lignes sont à moitié faites : le volet ne se redessine qu'à la fin (sinon la ligne
 	-- dépliée, pas encore revue, se replie)
@@ -1754,7 +1589,7 @@ function Volet.RemplirDirect (r)
 	r.plus:SetText(caches > 0 and ("et " .. caches .. " de plus, plus anciens") or "")
 end
 
--- La fenêtre des annonces d'avant (RaidVote.lua) laisse la place au volet ; /opus volet ancien la rend.
+-- Les annonces (RaidVote.lua), les jets de groupe et le butin du maître du butin se montrent dans le volet.
 -- Une erreur du volet ne casse rien d'autre : elle est gardée (/opus raid diag la montre) et dite une seule fois par
 -- session, sans le détail, pour qu'on la signale.
 local avertie = false
@@ -1771,27 +1606,21 @@ local function Synchroniser ()
 	end
 end
 
-local AncienRafraichir = Raid.RafraichirVote
-Raid.RafraichirVote = function ()
-	if OpusDB and OpusDB.volet and OpusDB.volet.ancien then return AncienRafraichir() end
-	Synchroniser()
-end
+Raid.RafraichirVote = Synchroniser
 
 local AncienButinGroupe = Opus.RafraichirButinGroupe
 Opus.RafraichirButinGroupe = function ()
 	if AncienButinGroupe then AncienButinGroupe() end
-	if OpusDB and OpusDB.volet and OpusDB.volet.ancien then return end
 	Synchroniser()
 end
 local AncienButin = Raid.RafraichirButin
 Raid.RafraichirButin = function ()
 	AncienButin()
-	if OpusDB and OpusDB.volet and OpusDB.volet.ancien then return end
 	Synchroniser()
 end
 -- volet ouvert : ses comptes à rebours et ses étiquettes avancent chaque seconde, d'où que vienne le butin
 C_Timer.NewTicker(1, function ()
-	if volet and volet:IsShown() and not (OpusDB and OpusDB.volet and OpusDB.volet.ancien) then Synchroniser() end
+	if volet and volet:IsShown() then Synchroniser() end
 end)
 -- un nouveau groupe, un nouveau donjon : les jets d'avant s'en vont
 Opus.Ecoute("GROUP_LEFT", function () wipe(jets) finJets = nil end)
@@ -1872,7 +1701,7 @@ local function Montrer (oui)
 	Creer()
 	languette:SetShown(oui)
 	if not oui then
-		Demo.generation, Demo.actif = (Demo.generation or 0) + 1, nil
+		Demo.generation = (Demo.generation or 0) + 1
 		wipe(appels) montre = nil
 		volet:Hide() banderole:Hide() volet.decal, banderole.decal = nil, nil
 		Placer()
@@ -1890,132 +1719,15 @@ Opus.Ecoute("PLAYER_LOGIN", function ()
 end)
 
 ------------------------------------------------------------------------
--- la démonstration : un Suicide King, un vote, un objet proposé qui rencontre une objection
-------------------------------------------------------------------------
-
--- Règle d'écriture des banderoles : un coup d'œil suffit. Une ligne d'état (un signe, trois ou quatre mots, le
--- temps), au plus une ligne de noms ; l'explication complète se lit au survol de l'objet, ou dans le volet.
-local function Signe (nom) return "|T" .. MEDIA .. nom .. ":14:14|t " end
-local TOI = "|cffff8a5ctoi|r"
-
-local function Objet (n) return n == 1 and DEMO.appel or DEMO.lignes[n - 1] end
-local function Plus (g, t, f) C_Timer.After(t, function () if Demo.generation == g then f() end end) end
-
--- Suicide King : après « Je le veux », la banderole reste et suit le tour (le temps, qui s'est déclaré, qui
--- est en tête) jusqu'au résultat ; « Passer » la referme.
-function Demo.Repondre (r)
-	local a = appels.sk
-	if not a or a.clos then return end
-	reponse = r
-	if r == "passe" then Volet.Clore("sk", "Tu passes.") return end
-	local g = Demo.generation
-	local function Suivi (declares)
-		Volet.Appeler({ id = "sk", genre = "info", objet = a.objet, fin = a.fin, duree = a.duree,
-			sous = Signe("Sablier") .. "|cffcfd4dcDéclaré|r · résultat à la fin",
-			detail = "En tête : " .. declares,
-			explication = { "Suicide King : parmi les déclarés, le mieux placé dans la liste l'emporte, puis descend en bas de la liste.",
-			                "Tu es 2e de la liste. La liste complète est dans le volet." } })
-	end
-	Suivi(Classe("Vorthas", "WARLOCK") .. " (1) · " .. TOI .. " (2)")
-	Plus(g, 4, function () if appels.sk and appels.sk.genre == "info" then Suivi(Classe("Vorthas", "WARLOCK") .. " (1) · " .. TOI .. " (2) · " .. Classe("Brannok", "WARRIOR") .. " (5)") end end)
-	-- à la fin du tour : le résultat
-	Plus(g, a.fin - GetTime(), function ()
-		Volet.Retirer("sk")
-		Volet.Appeler({ id = "ressk", genre = "resultat", objet = a.objet,
-			sous = Signe("Coche") .. "À " .. Classe("Vorthas", "WARLOCK") .. " · 1er de la liste", fin = GetTime() + 6 })
-	end)
-end
-function Demo.SK (duree)
-	reponse = nil
-	Volet.Appeler({ id = "sk", genre = "decision", objet = Objet(1), fin = GetTime() + duree, duree = duree,
-		sous = "Suicide King · tu es 2e de la liste",
-		boutons = { { texte = "JE LE VEUX", principal = true, clic = function () Demo.Repondre("pris") end },
-		            { texte = "PASSER", clic = function () Demo.Repondre("passe") end } },
-		explication = { "Personne ne l'a en liste : il se joue au Suicide King.", "Tu es 2e de la liste ; déclare-toi si tu le veux.", "Pour toi, c'est un gain de 6 % selon Pawn, face à la Bague de l'aube." },
-		sansReponse = "Sans réponse : tu passes.", auSansReponse = function () reponse = "passe" end })
-end
-
--- le vote : les noms, directement ; après ta voix, la banderole suit le décompte
-function Demo.Vote (duree)
-	local g, o = Demo.generation, Objet(2)
-	local fin = GetTime() + duree
-	local function Voter (nom)
-		Volet.Appeler({ id = "vote", genre = "info", objet = o, fin = fin, duree = duree,
-			sous = Signe("Sablier") .. "Ta voix : " .. nom .. " · 6 sur 9" })
-		Plus(g, fin - GetTime(), function ()
-			Volet.Retirer("vote")
-			Volet.Appeler({ id = "resvote", genre = "resultat", objet = o,
-				sous = Signe("Coche") .. "À " .. Classe("Seliane", "DRUID") .. " · 6 voix contre 3", fin = GetTime() + 6 })
-		end)
-	end
-	Volet.Appeler({ id = "vote", genre = "decision", objet = o, fin = fin, duree = duree,
-		sous = "Vote · à qui la donner ?",
-		candidats = { { nom = "Seliane", classe = "DRUID", clic = function () Voter(Classe("Seliane", "DRUID")) end },
-		              { nom = "Vorthas", classe = "WARLOCK", clic = function () Voter(Classe("Vorthas", "WARLOCK")) end } },
-		explication = { "Vorthas a objecté à la proposition faite à Seliane.", "Votent les présents qui n'ont pas l'objet en liste ; un clic sur un nom." },
-		sansReponse = "Sans ta voix, le vote continue." })
-end
-
--- l'objet proposé : toujours lisible, et on peut le laisser à un autre à tout moment
-function Demo.Proposition ()
-	local g, o = Demo.generation, Objet(3)
-	local laisse, enChoix
-	local function Laisser (nom)
-		laisse = true
-		Volet.Retirer("prop")
-		Volet.Appeler({ id = "resprop", genre = "resultat", objet = o, sous = Signe("Coche") .. "Laissé à " .. nom, fin = GetTime() + 5 })
-	end
-	local function Choix ()
-		enChoix = true
-		Volet.Appeler({ id = "prop", genre = "decision", objet = o, fin = GetTime() + 20, duree = 20,
-			sous = "Le laisser à qui ?",
-			candidats = { { nom = "Vorthas", classe = "WARLOCK", clic = function () Laisser(Classe("Vorthas", "WARLOCK")) end },
-			              { nom = "Brannok", classe = "WARRIOR", clic = function () Laisser(Classe("Brannok", "WARRIOR")) end } },
-			explication = { "Tu renonces à l'objet ; il va à qui tu choisis parmi ceux qui le veulent." },
-			sansReponse = "Tu le gardes." })
-	end
-	local function Proposee (sous, detail, duree, explication)
-		Volet.Appeler({ id = "prop", genre = "info", objet = o, sous = sous, detail = detail, fin = GetTime() + duree, duree = duree,
-			boutons = { { texte = "LE LAISSER", clic = Choix } }, explication = explication })
-	end
-	Proposee("|cffff8a5cProposé à toi|r · liste 1 sur 2", nil, 20,
-		{ "Tu l'as en liste, au rang 1 : il t'est proposé.", "Sans objection avant la fin du délai, il est à toi." })
-	Plus(g, 8, function ()
-		if laisse or enChoix then return end
-		Proposee(Signe("Sablier") .. "|cffff8a5cÀ toi|r · objection de " .. Classe("Vorthas", "WARLOCK"), "Vote à la fin du délai", 25,
-			{ "Vorthas objecte : « elle a déjà reçu la Ceinture ce soir ».", "Sans retrait, les présents votent entre toi et lui.", "Tu peux aussi le lui laisser." })
-	end)
-	Plus(g, 33, function ()
-		if laisse then return end
-		Volet.Retirer("prop")
-		Volet.Appeler({ id = "resprop", genre = "resultat", objet = o, sous = Signe("Coche") .. "|cffff8a5cÀ toi|r · 5 voix contre 3", fin = GetTime() + 8,
-			explication = { "Le vote a confirmé la proposition. Le maître du butin te le remet." } })
-	end)
-end
-
-function Demo.Tout ()
-	Demo.generation, Demo.actif = (Demo.generation or 0) + 1, true
-	local g = Demo.generation
-	wipe(appels) montre = nil
-	Demo.SK(25)
-	Plus(g, 3, function () Demo.Vote(40) end)
-	Plus(g, 5, Demo.Proposition)
-end
-
-------------------------------------------------------------------------
 -- commandes
 ------------------------------------------------------------------------
 
 local AIDE = {
 	"|cffffd100/opus volet|r — montrer ou cacher la languette (au bord gauche, à glisser vers le haut ou le bas)",
-	"|cffffd100/opus volet demo|r — un scénario : Suicide King, vote, objet proposé puis objection et résultat",
-	"|cffffd100/opus volet appel|r — un appel au Suicide King seul (25 s)",
-	"|cffffd100/opus volet etat repos|cours|toi|auto|r — imposer le signe de la languette, ou le rendre aux appels",
 	"|cffffd100/opus volet echelle 0.8 à 1.4|r — la taille du volet, de la languette et de la banderole",
 	"|cffffd100/opus volet son|r — le son d'une décision qui arrive, oui ou non",
 	"|cffffd100/opus volet essai|r — de fausses annonces d'un maître du butin, par le vrai circuit (seul, hors groupe)",
 	"|cffffd100/opus volet essai donjon|r — deux jets de groupe joués d'avance, comme en donjon",
-	"|cffffd100/opus volet ancien|r — revenir à la fenêtre des annonces d'avant, ou au volet",
 }
 
 -- L'essai : un maître du butin imaginaire (« Essai ») annonce trois objets ; tes clics partent comme en raid (hors
@@ -2023,7 +1735,7 @@ local AIDE = {
 local function Essai ()
 	local moi = Raid.MonNom()
 	local g = (Demo.generation or 0) + 1
-	Demo.generation, Demo.actif = g, nil
+	Demo.generation = g
 	for k = #Raid.annonces, 1, -1 do if Raid.annonces[k].ml == "Essai" then table.remove(Raid.annonces, k) end end
 	local function Dire (t, c) C_Timer.After(t, function () if Demo.generation == g then Raid.RecevoirAnnonce("Essai", c) end end) end
 	Dire(0, { "A", "1", "19143", moi, "40", moi .. ",Vorthas" })
@@ -2042,7 +1754,7 @@ local function EssaiDonjon ()
 	if not Opus.ButinGroupeEssai then return end
 	local moi = Raid.MonNom()
 	local g = (Demo.generation or 0) + 1
-	Demo.generation, Demo.actif = g, nil
+	Demo.generation = g
 	local t1 = Opus.ButinGroupeEssai(19143, 20)
 	local t2
 	local function Plus (t, f) C_Timer.After(t, function () if Demo.generation == g then f() Opus.RafraichirButinGroupe() end end) end
@@ -2057,20 +1769,13 @@ local function EssaiDonjon ()
 	Plus(14, function () Choix(t2, "Brannok", "besoin", 23) Choix(t2, "Seliane", "cupidité", 91) t2.gagnant, t2.finie = "Brannok", GetTime() end)
 end
 
-Opus.Commande("volet", "volet [aide]", "le volet latéral du butin, en démonstration", function (texte)
+Opus.Commande("volet", "volet [aide]", "le volet latéral du butin : sa languette, son échelle, un essai pour s'entraîner", function (texte)
 	local mot, reste = (texte or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	mot = (mot or ""):lower()
 	if mot == "" then
 		Creer()
 		Montrer(not languette:IsShown())
 		Opus.Msg(languette:IsShown() and "la languette du volet est au bord gauche (/opus volet aide)." or "volet caché.")
-	elseif mot == "demo" then
-		Montrer(true) etatForce = nil Demo.Tout()
-		Opus.Msg("démonstration : trois appels arrivent, une banderole à la fois (survole l'objet pour l'explication).")
-	elseif mot == "appel" then
-		Montrer(true) etatForce = nil Demo.generation, Demo.actif = (Demo.generation or 0) + 1, true Demo.SK(25)
-	elseif mot == "etat" and (reste == "repos" or reste == "cours" or reste == "toi" or reste == "auto") then
-		Montrer(true) etatForce = reste ~= "auto" and reste or nil PoserLanguette()
 	elseif mot == "echelle" and tonumber(reste) then
 		local e = math.max(0.8, math.min(1.4, tonumber(reste)))
 		Reglages().echelle = e
@@ -2082,15 +1787,11 @@ Opus.Commande("volet", "volet [aide]", "le volet latéral du butin, en démonstr
 	elseif mot == "essai" then
 		Essai()
 		Opus.Msg("essai : trois annonces arrivent d'un maître du butin imaginaire.")
-	elseif mot == "ancien" then
-		Reglages().ancien = not Reglages().ancien or nil
-		Opus.Msg(Reglages().ancien and "annonces : la fenêtre d'avant." or "annonces : le volet.")
-		if not Reglages().ancien and languette then Volet.Synchroniser() end
 	elseif mot == "son" then
 		Reglages().son = (Reglages().son == false)
 		Opus.Msg("son d'une décision : " .. (Reglages().son and "oui" or "non"))
 	else
-		Opus.Msg("le volet latéral, en démonstration :")
+		Opus.Msg("le volet latéral du butin :")
 		for _, l in ipairs(AIDE) do DEFAULT_CHAT_FRAME:AddMessage("  " .. l) end
 		local liste = {}
 		for f in pairs(manquantes) do liste[#liste + 1] = f end

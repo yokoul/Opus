@@ -9,7 +9,7 @@
 local _, Opus = ...
 local Raid = Opus.Raid
 
-local MAX_ANNONCES = 8              -- annonces montrées ici ; /opus raid objections pour toutes
+local MAX_ANNONCES = 8              -- annonces montrées ici ; /opus raid soir pour toutes
 local VUE_MAX = 480                 -- hauteur visible de Ma liste et de l'historique ; au-delà, la molette
 local JOURS = { "dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam." }
 local QUALITES = { poor = 0, common = 1, uncommon = 2, rare = 3, epic = 4, legendary = 5 }
@@ -237,10 +237,12 @@ function Raid.ButinDuSoir ()
 		local cle = (a.ml or "") .. ":" .. (a.n or "") .. ":" .. (a.id or "")
 		if not a.id or vus[cle] then return end
 		vus[cle] = true
-		liste[#liste + 1] = { id = a.id, lien = a.lien or Raid.LienDe(a.id), qui = a.attributaire, etat = a.etat }
+		liste[#liste + 1] = { n = a.n, id = a.id, lien = a.lien or Raid.LienDe(a.id), qui = a.attributaire, etat = a.etat, a = a.a, recue = a.recue }
 	end
-	for _, a in ipairs(Raid.attributions or {}) do Ajouter({ ml = Raid.MonNom(), n = a.n, id = a.id, lien = a.lien, attributaire = a.attributaire, etat = a.etat }) end
-	for _, a in ipairs(Raid.annonces or {}) do Ajouter(a) end
+	-- a : sa propre attribution (maître du butin, tout le détail) ; recue : l'annonce reçue d'un autre
+	local moi = Raid.MonNom()
+	for _, a in ipairs(Raid.attributions or {}) do Ajouter({ ml = moi, n = a.n, id = a.id, lien = a.lien, attributaire = a.attributaire, etat = a.etat, a = a }) end
+	for _, a in ipairs(Raid.annonces or {}) do Ajouter({ ml = a.ml, n = a.n, id = a.id, lien = a.lien, attributaire = a.attributaire, etat = a.etat, recue = a }) end
 	return liste
 end
 
@@ -328,6 +330,9 @@ local function EtatSoiree ()
 	local o = Raid.db.ouverte
 	local part, guilde, taille = Raid.PartGuilde()
 	local compo = part and string.format(" · %d sur %d de la guilde", guilde, taille) or ""
+	if not o and Raid.db.suivi then
+		return Opus.Vert("Soirée suivie depuis " .. date("%H:%M", Raid.db.suivi.debut)) .. Opus.Gris(" · Opus ne mène pas le butin, il note ce que la guilde reçoit")
+	end
 	if not o then
 		if not IsInGroup() then return "Soirée fermée" .. Opus.Gris(string.format(" · s'ouvre en raid, %d %% de la guilde", Raid.Seuil() * 100)) end
 		if part and part < Raid.Seuil() then
@@ -336,7 +341,7 @@ local function EtatSoiree ()
 		return "Raid de guilde" .. Opus.Gris(compo .. " · soirée pas encore ouverte, le butin ne bouge pas")
 	end
 	local actif, raison = Raid.Actif()
-	if not actif then return Opus.Rouge("Soirée suspendue") .. Opus.Gris(" · " .. (raison or "")) end
+	if not actif then return Opus.Rouge("Soirée suspendue") .. Opus.Gris(" · " .. ((raison or ""):gsub("^soirée suspendue : ", ""))) end
 	return Opus.Vert("Soirée ouverte à " .. date("%H:%M", o.debut)) .. Opus.Gris(" par " .. (o.par or "?") .. compo)
 end
 
@@ -401,29 +406,13 @@ local function RafraichirSoir (cadre)
 	local actif = o and Raid.Actif()
 	cadre.temoin:SetColorTexture(o and (actif and 0.25 or 1) or 0.35, o and (actif and 1 or 0.35) or 0.33, o and (actif and 0.25 or 0.35) or 0.29)
 	cadre.soiree:SetText(EtatSoiree())
-	cadre.ouvrir:SetShown(not o)
-	cadre.fermer:SetShown(o ~= nil)
-	local mene = Raid.PeutMenerSoiree()
-	cadre.ouvrir:SetEnabled(mene and IsInGroup())
-	cadre.ouvrir.raison = not mene and ("Ouvrir la soirée : " .. Raid.QUI_MENE .. ".") or "Une soirée de guilde s'ouvre en raid (ou en groupe, pour l'essai en donjon)."
-	cadre.fermer:SetEnabled(mene)
-	cadre.fermer.raison = "Fermer la soirée : " .. Raid.QUI_MENE .. "."
+	-- les gestes de la soirée (ouvrir, fermer, suivre, les rôles) sont au pupitre ; ici on lit
+	local mene = Raid.PeutMenerSoiree() or gere
+	cadre.pupitre:SetEnabled(mene and Opus.Pupitre ~= nil)
+	cadre.pupitre.raison = "Le pupitre : " .. Raid.QUI_MENE .. "."
+	cadre.pupitre:SetGenre(mene and "prim" or "sec")
 	local aRemettre = #Raid.ARemettre()
-	cadre.butin:SetEnabled(gere)
-	cadre.butin.raison = "La fenêtre du butin " .. Raid.QuiPeut() .. "."
-	cadre.remises:SetShown(aRemettre > 0)
-	cadre.remises:SetText("À remettre : " .. aRemettre)
-	-- une seule action principale : ouvrir la soirée quand on peut, sinon la fenêtre du butin pendant la soirée
-	cadre.ouvrir:SetGenre(cadre.ouvrir:IsEnabled() and "prim" or "sec")
-	cadre.butin:SetGenre(o and gere and "prim" or "sec")
-	local precedent
-	for _, b in ipairs({ cadre.ouvrir, cadre.fermer, cadre.butin, cadre.remises }) do
-		if b:IsShown() then
-			b:ClearAllPoints()
-			if precedent then b:SetPoint("RIGHT", precedent, "LEFT", -6, 0) else b:SetPoint("RIGHT", cadre.bandeau, "RIGHT", -8, 0) end
-			precedent = b
-		end
-	end
+	cadre.butin:SetText(aRemettre > 0 and ("Volet · " .. aRemettre .. " à remettre") or "Volet du butin")
 
 	-- l'instantané, sur une ligne ; qui l'a importé, au survol de « Détail »
 	if i then
@@ -443,64 +432,58 @@ local function RafraichirSoir (cadre)
 	cadre.detail:SetEnabled(i ~= nil)
 	cadre.detail.raison = "Aucun instantané importé."
 
-	-- le soir : un tableau, et son résumé dans le titre
-	local debut = math.max(1, #Raid.attributions - MAX_ANNONCES + 1)
-	local remis, banque, enCours, aFaire = 0, 0, 0, 0
+	-- le soir : un tableau, et son résumé dans le titre. Une seule liste pour tout le monde (Raid.ButinDuSoir, la même
+	-- que l'onglet « Ce soir » du volet) : chez le maître du butin ses attributions, chez les autres ses annonces.
+	local soir = Raid.ButinDuSoir()
+	local total = #soir
+	local debut = math.max(1, total - MAX_ANNONCES + 1)
+	local remis, banque, enCours, aFaire, attribues = 0, 0, 0, 0, 0
 	for _, l in ipairs(cadre.lignesSoir) do l:Hide() end
 	local k = 0
-	for n = debut, #Raid.attributions do
-		local a = Raid.attributions[n]
-		local etat, sens, qui, voie = EtatDuSoir(a)
-		if sens == "fait" then remis = remis + 1 elseif a.etat == "banque" then banque = banque + 1
-		elseif sens == "cours" then enCours = enCours + 1 elseif sens == "afaire" then aFaire = aFaire + 1 end
-		k = k + 1
-		local l = LigneSoir(cadre, k)
-		l.num:SetText(a.n)
-		Raid.PoserIcone(l.icone, a.id, a.lien)
-		l.objet:SetText(((Raid.LienAJour(a.lien, a.id) or ""):gsub("%[(.-)%]", "%1")))
-		l.a:SetText(qui)
-		l.voie:SetText(voie)
-		Raid.PoserPastille(l.etat, etat, sens)
-		l:ClearAllPoints() l:SetPoint("TOPLEFT", 12, cadre.yAnnonces - (k - 1) * 20)
-		l:Show()
-	end
-	local total = #Raid.attributions
-	local resume = {}
-	if total > 0 then resume[1] = Pluriel(total, "objet") end
-	if enCours > 0 then resume[#resume + 1] = enCours .. " en cours" end
-	if aFaire > 0 then resume[#resume + 1] = "|cffffcc33" .. aFaire .. " à faire|r" end
-	if remis > 0 then resume[#resume + 1] = remis .. " remis" end
-	if banque > 0 then resume[#resume + 1] = banque .. " à la banque" end
-	cadre.resumeSoir:SetText(#resume > 0 and table.concat(resume, " · ") or "")
-	-- pas maître du butin : les annonces reçues de lui (les mêmes que l'onglet « Ce soir » du volet)
-	if total == 0 then
-		local recues = Raid.annonces or {}
-		local premier = math.max(1, #recues - MAX_ANNONCES + 1)
-		for n = premier, #recues do
-			local a = recues[n]
-			k = k + 1
-			local l = LigneSoir(cadre, k)
-			local qui = a.attributaire and a.attributaire ~= "" and a.attributaire or nil
-			local etat, sens = "en cours", "cours"
+	for n = 1, total do
+		local e = soir[n]
+		local etat, sens, qui, voie
+		if e.a then
+			etat, sens, qui, voie = EtatDuSoir(e.a)
+		else
+			-- une annonce reçue : ce que le maître du butin en a dit
+			local a = e.recue
+			etat, sens = "en cours", "cours"
 			if a.etat == "attribue" then etat, sens = "attribué", "fait"
 			elseif a.etat == "de" then etat, sens = "désenchanté", "neutre"
 			elseif a.etat == "banque" then etat, sens = "banque", "neutre"
 			elseif a.etat == "trancher" then etat, sens = "aux officiers", "afaire"
-			elseif a.etat == "vote" then etat = "vote" elseif a.etat == "sk" then etat = "Suicide King" elseif a.etat == "delai" then etat = "objections" end
-			l.num:SetText(a.n)
-			Raid.PoserIcone(l.icone, a.id, a.lien)
-			l.objet:SetText(((Raid.LienAJour(a.lien, a.id) or ""):gsub("%[(.-)%]", "%1")))
-			l.a:SetText(qui or (a.propose and a.propose ~= "" and sens == "cours" and ("proposé : " .. a.propose)) or "")
-			l.voie:SetText(a.avant == "vote" and "vote" or a.avant == "sk" and "Suicide King" or a.avant == "delai" and "liste" or "")
+			elseif a.etat == "vote" then etat = "vote" elseif a.etat == "sk" then etat = "Suicide King" elseif a.etat == "delai" then etat = "délai d'objection" end
+			qui = e.qui and e.qui ~= "" and e.qui or (a.propose and a.propose ~= "" and sens == "cours" and ("proposé : " .. a.propose)) or ""
+			voie = a.avant == "vote" and "vote" or a.avant == "sk" and "Suicide King" or a.avant == "delai" and "liste" or ""
+		end
+		if e.a and sens == "fait" then remis = remis + 1 elseif not e.a and sens == "fait" then attribues = attribues + 1
+		elseif e.etat == "banque" then banque = banque + 1
+		elseif sens == "cours" then enCours = enCours + 1 elseif sens == "afaire" then aFaire = aFaire + 1 end
+		if n >= debut then
+			k = k + 1
+			local l = LigneSoir(cadre, k)
+			l.num:SetText(e.n or "")
+			Raid.PoserIcone(l.icone, e.id, e.lien)
+			l.objet:SetText(((Raid.LienAJour(e.lien, e.id) or ""):gsub("%[(.-)%]", "%1")))
+			l.a:SetText(qui)
+			l.voie:SetText(voie)
 			Raid.PoserPastille(l.etat, etat, sens)
 			l:ClearAllPoints() l:SetPoint("TOPLEFT", 12, cadre.yAnnonces - (k - 1) * 20)
 			l:Show()
 		end
-		if k > 0 then cadre.resumeSoir:SetText(Pluriel(k, "objet") .. " · mené par " .. (recues[#recues].ml or "le maître du butin")) end
 	end
+	local resume = {}
+	if total > 0 then resume[1] = Pluriel(total, "objet") end
+	if enCours > 0 then resume[#resume + 1] = enCours .. " en cours" end
+	if aFaire > 0 then resume[#resume + 1] = "|cffffcc33" .. aFaire .. " à faire|r" end
+	if attribues > 0 then resume[#resume + 1] = attribues .. " attribué" .. (attribues > 1 and "s" or "") end
+	if remis > 0 then resume[#resume + 1] = remis .. " remis" end
+	if banque > 0 then resume[#resume + 1] = banque .. " à la banque" end
+	cadre.resumeSoir:SetText(#resume > 0 and table.concat(resume, " · ") or "")
 	cadre.vide:SetShown(k == 0)
 	cadre.plusTot:SetShown(total > MAX_ANNONCES)
-	cadre.plusTot:SetText(Opus.Gris(string.format("… et %d plus tôt (/opus raid objections)", total - MAX_ANNONCES)))
+	cadre.plusTot:SetText(Opus.Gris(string.format("… et %d plus tôt (/opus raid soir)", total - MAX_ANNONCES)))
 	local y = cadre.yAnnonces - math.max(1, k) * 20 - (total > MAX_ANNONCES and 16 or 0) - 14
 	cadre.plusTot:SetPoint("TOPLEFT", 16, cadre.yAnnonces - k * 20 - 2)
 
@@ -548,14 +531,12 @@ local function ConstruireSoir (cadre, largeur)
 	cadre.temoin:SetSize(8, 8) cadre.temoin:SetPoint("LEFT", 12, 0)
 	cadre.soiree = cadre.bandeau:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	cadre.soiree:SetPoint("LEFT", 28, 0) cadre.soiree:SetWidth(largeur - 360) cadre.soiree:SetJustifyH("LEFT") cadre.soiree:SetWordWrap(false)
-	cadre.ouvrir = Raid.Bouton(cadre.bandeau, "Ouvrir la soirée", 120, function () Raid.OuvrirSoiree() end, "prim")
-	Bulle(cadre.ouvrir, "Ouvrir la soirée de guilde", function () return string.format("En raid, par un officier de la guilde, le chef du raid ou le maître du butin, si %d %% du raid est de la guilde. Sans soirée ouverte, l'addon ne touche pas au butin.", Raid.Seuil() * 100) end)
-	cadre.fermer = Raid.Bouton(cadre.bandeau, "Fermer la soirée", 120, function () Raid.DemanderFermeture() end, "sec")
-	Bulle(cadre.fermer, "Fermer la soirée", "Demande confirmation. Le rapport part au site par le bridge à la déconnexion.")
-	cadre.butin = Raid.Bouton(cadre.bandeau, "Fenêtre du butin", 120, function () Raid.MontrerButin() end, "sec")
-	Bulle(cadre.butin, "Fenêtre du butin", "Les objets du dernier corps ouvert, leur état et ce qu'il reste à faire.")
-	cadre.remises = Raid.Bouton(cadre.bandeau, "À remettre", 110, function () Raid.Executer("remises") end, "sec")
-	Bulle(cadre.remises, "À remettre", "Les objets attribués pas encore remis : ouvre un échange avec le gagnant, l'objet s'y pose tout seul.")
+	cadre.pupitre = Raid.Bouton(cadre.bandeau, "Pupitre de la soirée", 150, function () if Opus.Pupitre then Opus.Pupitre.Ouvrir() end end, "prim")
+	cadre.pupitre:SetPoint("RIGHT", cadre.bandeau, "RIGHT", -8, 0)
+	Bulle(cadre.pupitre, "Le pupitre de la soirée", "Pour qui mène le butin : ouvrir et fermer la soirée de guilde, suivre un raid d'alliance, les rôles (désenchanteur, banque), le rapport. Un petit cadre qui reste à l'écran pendant le raid.")
+	cadre.butin = Raid.Bouton(cadre.bandeau, "Volet du butin", 170, function () if Opus.Volet then Opus.Volet.Ouvrir(true) end end, "sec")
+	cadre.butin:SetPoint("RIGHT", cadre.pupitre, "LEFT", -6, 0)
+	Bulle(cadre.butin, "Le volet du butin", "Les objets en cours, ta liste, ce qui est parti ce soir. Il s'ouvre aussi par sa languette, au bord gauche de l'écran.")
 
 	Section("Instantané", -54)
 	cadre.instantane = Texte(-78, largeur - 300)

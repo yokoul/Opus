@@ -8,3 +8,5 @@ for b in tours corps rouvert volet2 soiree guildes partage suivi noms; do
 	n=$(lua "$ici/$b.lua" "$addon" 2>&1 | grep -c "ÉCHEC\|attempt\|traceback")
 	echo "$b : $n souci(s)"
 done
+# tout l'addon chargé, chaque onglet ouvert, chaque bouton visible cliqué (une demi-minute)
+lua "$ici/tout_charger.lua" "$addon" 2>&1 | tail -2

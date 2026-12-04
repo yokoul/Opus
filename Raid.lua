@@ -609,6 +609,7 @@ local function Executer (texte)
 	local mot, reste = (texte or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	mot = (mot or ""):lower()
 	if mot == "" and Opus.Fenetre then Opus.Fenetre(true) if Opus.Afficher then Opus.Afficher("raids") end return end
+	if mot == "objections" then mot = "soir" end       -- l'ancien nom
 	for _, c in ipairs(Raid.commandes) do
 		if c.mot == mot then c.f(reste) return end
 	end
