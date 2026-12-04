@@ -133,7 +133,9 @@ local a1 = Avec(ML, function (R) return R.Lancer({ id = 100, lien = R.LienDe(100
 Verifie("premier objet du raid : #1, journal neuf, de guilde", a1 and a1.n == 1 and M.db.soiree.guilde and M.db.soiree.evenements[1].item == 100 and #M.attributions == 1)
 Verifie("annonce reçue par un candidat, qui se sait candidat", clients["Brannok Fer"].Raid.annonces[1] and clients["Brannok Fer"].Raid.annonces[1].candidat)
 do local sc = clients["Brannok Fer"].Raid.annonces[1] and clients["Brannok Fer"].Raid.annonces[1].scores
-	Verifie("le calcul arrive avec l'annonce (" .. (sc and #sc or 0) .. " candidats, le proposé en tête)", sc and #sc >= 2 and sc[1].nom == a1.propose and sc[1].score and sc[1].rang) end
+	Verifie("le calcul arrive avec l'annonce (" .. (sc and #sc or 0) .. " candidats, le proposé en tête)", sc and #sc >= 2 and sc[1].nom == a1.propose and sc[1].score and sc[1].rang)
+	local an = clients["Brannok Fer"].Raid.annonces[1]
+	Verifie("avec les poids et les quatre termes du score", an.poids and an.poids.perso == 50 and sc[1].termes and sc[1].termes.perso and sc[1].termes.gain) end
 
 print("2. fermer pendant un tour : refusé")
 local ok, raison = Avec(ML, function (R) return R.FermerSoiree() end)

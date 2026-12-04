@@ -15,6 +15,7 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 - Deux officiers sur deux fuseaux horaires ne se corrigent plus sans fin la date d'un essai. Une modification du registre, d'une note ou de la grille passe toujours après la version connue, même si l'horloge d'un autre poste avance.
 
 ### Raids
+- Le détail du calcul pour tout le raid : dans la ligne dépliée du volet, un bouton « Détails » ouvre le même tableau que chez le maître du butin (la barre du score et ses quatre parts, le rang, ce que chacun porte, ce qu'il a reçu ce soir). Le maître du butin envoie le calcul avec l'annonce.
 - Une objection quand tous les présents sont candidats (petit groupe, essai à deux) n'ouvre plus un vote où personne ne peut voter : les officiers décident tout de suite. Et un objet tranché par les officiers en plein vote s'affiche « décision des officiers » chez les joueurs, plus « après le vote ».
 - Volet, côté joueur : le tour qui tourne se déplie tout seul (objecter, se retirer et l'explication sont sous les yeux, sans avoir à cliquer la ligne), et la ligne dépliée montre le calcul dit par le maître du butin : les candidats présents, leur score et le rang de l'objet dans leur liste.
 - Un objet que le maître du butin s'attribue n'est plus reproposé à chaque réouverture du corps (sacs pleins, ou corps refermé avant de le prendre) : il reste « à donner » et sa remise est notée quand il quitte le corps. /opus raid essai ombrecroc : un essai sur de vraies listes, avec le groupe seul et les objets des deux premiers boss d'Ombrecroc.
@@ -45,6 +46,7 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 - Les règles fixes (/opus raid regle) ne s'ajoutent et ne se retirent plus qu'avec le droit de gérer le butin (/opus raid droits) ; la liste reste lisible par tous.
 
 ### English
+- The calculation detail for the whole raid: in the unfolded line of the side panel, a "Details" button opens the same table the master looter sees (the score bar and its four parts, rank, what each candidate wears, what they received tonight). The master looter sends the calculation with the announcement.
 - An objection when everyone present is a candidate (small group, two-player trial) no longer opens a vote nobody can cast: officers decide right away. An item decided by officers mid-vote now reads "officers' decision" for players instead of "after the vote".
 - Side panel, player side: the running round unfolds by itself (object, withdraw and the explanation are in view without clicking the line), and the unfolded line shows the calculation sent by the master looter: present candidates, their score and the item's rank in their list.
 - An item the master looter awards to themselves is no longer offered again each time the corpse is reopened (full bags, or corpse closed before taking it): it stays "to give" and its handover is recorded when it leaves the corpse. /opus raid essai ombrecroc: a trial on real lists, with the group only and the items of the first two Shadowfang Keep bosses.

@@ -41,7 +41,7 @@ local connus = {
 	tContains = function (t, v) for _, x in ipairs(t) do if x == v then return true end end return false end,
 	CopyTable = function (t) local c = {} for k, v in pairs(t) do c[k] = type(v) == "table" and CopyTable(v) or v end return c end,
 	format = string.format, strlenutf8 = function (s) return #s end, floor = math.floor, max = math.max, min = math.min,
-	CreateFrame = function (_, _, parent) return Nouveau(type(parent) == "table" and parent or nil) end, CreateFont = function () return Nouveau() end,
+	CreateFrame = function (_, nom, parent) local c = Nouveau(type(parent) == "table" and parent or nil) if type(nom) == "string" then rawset(_G, nom, c) end return c end, CreateFont = function () return Nouveau() end,
 	GetItemInfo = function (id) return "Objet " .. tostring(id), nil, 4, 60 end, GetItemInfoInstant = function (id) return id, "Armure", "Tissu", "INVTYPE_HAND", "icone", 4, 1 end,
 	UnitName = function () return "Moi", "Meme" end, UnitGUID = function () return "g1" end, UnitClass = function () return "Démoniste", "WARLOCK" end,
 	UnitLevel = function () return 60 end, GetRealmName = function () return "Forever" end,
@@ -152,6 +152,20 @@ end
 Avancer(120)
 Cliquer("à la fin")
 Slash("volet essai donjon") Avancer(60) Cliquer("essai donjon")
+-- la fiche lue par un joueur : le calcul reçu avec l'annonce, sans instantané sur ce poste
+do
+	local R = Opus.Raid
+	local garde = R.db.instantane
+	R.db.instantane = nil
+	local lue = { n = 7, id = 19019, lien = "[objet]", propose = "Seliane Dor", etat = "delai", fin = GetTime() + 30, duree = 30,
+		poids = { perso = 50, perdues = 25, dernier = 15, gain = 10 },
+		scores = { { nom = "Seliane Dor", score = 75.2, rang = 2, role = "dps", termes = { perso = 0.8, perdues = 1, dernier = 0.5, gain = 0 } },
+			{ nom = "Brannok Fer", score = 62.4, rang = 2, role = "", termes = { perso = 0.8, perdues = 0.4, dernier = 0.9, gain = 0 } } } }
+	Essayer("fiche lue", R.OuvrirFicheLue, lue) Avancer(2)
+	Cliquer("fiche lue")
+	for _, etat in ipairs({ "vote", "trancher", "attribue" }) do lue.etat, lue.attributaire = etat, "Seliane Dor" Essayer("fiche lue " .. etat, R.RafraichirFiche) end
+	R.db.instantane = garde
+end
 print(#fichiers .. " fichiers chargés, " .. #cadres .. " cadres, " .. n .. " clics essayés, " .. #dits .. " lignes dites.")
 local vus = {}
 for _, e in ipairs(erreurs) do if not vus[e] then vus[e] = true print("  ERREUR " .. e) end end

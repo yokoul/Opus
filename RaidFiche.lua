@@ -130,7 +130,8 @@ local function Ligne (n)
 			return
 		end
 		if not c then return end
-		local p = Raid.db.instantane.poids
+		local p = f.poids
+		if not p then return end
 		Raid.Ancrer(self)
 		GameTooltip:AddLine(c.nom .. " — " .. Raid.Score(c.score), 1, 1, 1)
 		for _, t in ipairs(TERMES) do
@@ -258,8 +259,29 @@ local function Etat (a, r)
 	return (Raid.EtatAttribution(a):gsub("^#%d+ ", ""))
 end
 
+-- La fiche lue par un joueur : l'annonce reçue (RaidVote.lua) porte le calcul du maître du butin. Même tableau, sans
+-- les gestes (annoncer, voter, décider) : ils sont dans le volet.
+local function EtatLu (a)
+	local texte = (a.propose and a.propose ~= "" and a.propose ~= "?") and ("Proposé : " .. a.propose .. " · ") or ""
+	if a.etat == "delai" then return texte .. "délai d'objection" end
+	if a.etat == "vote" then return texte .. "|cffff8040objection" .. (a.auteur and (" de " .. a.auteur) or "") .. "|r · vote en cours" end
+	if a.etat == "trancher" then return texte .. "|cffffd100aux officiers de décider|r" end
+	if a.etat == "attribue" then return texte .. "attribué à " .. (a.attributaire or "?") end
+	if a.etat == "de" then return texte .. "désenchanté" end
+	if a.etat == "banque" then return texte .. "pour la banque de guilde" end
+	return texte
+end
+local function RecuVu ()
+	local n = {}
+	for _, o in ipairs(Raid.ButinDuSoir and Raid.ButinDuSoir() or {}) do
+		if o.etat == "attribue" and o.qui and o.qui ~= "" then n[o.qui] = (n[o.qui] or 0) + 1 end
+	end
+	return n
+end
+
 function Raid.RafraichirFiche ()
 	if not f or not f:IsShown() then return end
+	local lue = f.lue
 	-- annoncé depuis la fiche (ou la fenêtre du butin) : la fiche suit l'attribution
 	if f.objetButin and f.objetButin.attribution then f.attribution, f.objetButin = f.objetButin.attribution, nil end
 	local a = f.attribution
@@ -270,13 +292,16 @@ function Raid.RafraichirFiche ()
 	if a and a.etat == "vote" then for _, c in ipairs((Raid.Decompte(a))) do voix[c.nom] = c.voix end end
 	f.teteSoir:SetText(a and a.etat == "vote" and "voix" or "ce soir")
 	local r = Raid.Proposer(f.id, Raid.Presents())
+	if lue then r = { candidats = lue.scores or {}, absents = {} } end
 	f.lien = Raid.LienAJour(f.lien, f.id)
 	f.objet.texte:SetText(f.lien)
 	Raid.PoserIcone(f.icone, f.id, f.lien)
-	f.etat:SetText(Etat(a, r))
-	f:SetTitle(a and ("Détails de l'objet #" .. a.n) or "Détails de l'objet")
+	f.etat:SetText(lue and EtatLu(lue) or Etat(a, r))
+	f:SetTitle((a or lue) and ("Détails de l'objet #" .. (a or lue).n) or "Détails de l'objet")
 	local soir, palier = RecuCeSoir(), RecuPalier()
 	local poids = Raid.db.instantane and Raid.db.instantane.poids
+	if lue then soir, poids = RecuVu(), lue.poids end
+	f.poids = poids
 	local candidats = r and r.candidats or {}
 	for _, l in ipairs(lignes) do l:Hide() end
 	local n = math.min(#candidats, MAX_LIGNES)
@@ -287,7 +312,7 @@ function Raid.RafraichirFiche ()
 		local couleur = classe and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classe]
 		if couleur then Teinte(l.classe, couleur.r, couleur.g, couleur.b) else Teinte(l.classe, 0.5, 0.5, 0.5) end
 		l.nom:SetText(Opus.Couleur(classe) .. c.nom .. "|r")
-		l.rang:SetText("r" .. c.rang .. (c.role ~= "" and (" · " .. c.role) or ""))
+		l.rang:SetText("r" .. c.rang .. ((c.role or "") ~= "" and (" · " .. c.role) or ""))
 		local x = 0
 		for i, t in ipairs(TERMES) do
 			local largeur = BARRE * c.termes[t.cle] * poids[t.cle] / 100
@@ -391,7 +416,7 @@ function Raid.RafraichirFiche ()
 	f.absents:ClearAllPoints() f.absents:SetPoint("TOPLEFT", 12, -y)
 	y = y + 18
 	f.legende:ClearAllPoints() f.legende:SetPoint("TOPLEFT", 12, -y)
-	f.palierAbsent:SetText(palier and "" or "raid : pas de flux du bridge")
+	f.palierAbsent:SetText((palier or lue) and "" or "raid : pas de flux du bridge")
 	y = y + 22
 	f.bas:SetShown(f.decider)
 	f.annoncer:SetShown(not a and f.objetButin ~= nil and Raid.PeutGerer())
@@ -424,12 +449,23 @@ function Raid.OuvrirFiche (o)
 	if not f then Construire() end
 	local a = o.attribution or (o.etat and o) or nil
 	if f.attribution ~= a or f.id ~= o.id then f.choix, f.forcer = nil, false f.motif:SetText("") end
-	f.attribution, f.id, f.lien = a, o.id, o.lien
+	f.attribution, f.id, f.lien, f.lue = a, o.id, o.lien, nil
 	f.objetButin = (not o.etat) and o or nil
 	Raid.PrioriserObjets({ o.id })
 	f:Show()
 	Raid.RafraichirFiche()
 	if f.decider then f.motif:SetFocus() end
+end
+
+-- La fiche d'une annonce reçue, pour un joueur : a = l'annonce, avec le calcul dit par le maître du butin
+function Raid.OuvrirFicheLue (a)
+	if not a or not a.scores or not a.poids then return end
+	if not f then Construire() end
+	f.choix, f.forcer = nil, false
+	f.attribution, f.objetButin, f.id, f.lien, f.lue = nil, nil, a.id, a.lien, a
+	if Raid.PrioriserObjets then Raid.PrioriserObjets({ a.id }) end
+	f:Show()
+	Raid.RafraichirFiche()
 end
 
 -- « Trancher… » : la fiche, en mode décision
@@ -442,4 +478,6 @@ end
 C_Timer.NewTicker(1, function ()
 	local a = f and f:IsShown() and f.attribution
 	if a and (a.etat == "delai" or a.etat == "vote" or a.etat == "sk") then Raid.RafraichirFiche() end
+	-- lue par un joueur : elle suit l'annonce (objection, vote, résultat)
+	if f and f:IsShown() and f.lue then Raid.RafraichirFiche() end
 end)

@@ -734,6 +734,7 @@ end
 -- Ce qu'une annonce devient pour toi : sa ligne (sous, étiquette), et son appel s'il te concerne.
 -- d = { sous, etiquette = { texte, sens }, appel = {…} ou nil, clos = texte (la banderole montre la réponse puis rentre),
 --       explication, concerne }
+local Accrocher                         -- (plus bas : la fiche collée au volet)
 local function Decrire (a)
 	local moi = Moi()
 	local objet = ObjetDe(a)
@@ -765,8 +766,12 @@ local function Decrire (a)
 	if a.scores and #a.scores > 0 and (tourne or a.etat == "trancher") then
 		d.scores = {}
 		for k, c in ipairs(a.scores) do
-			d.scores[k] = k .. ". " .. (c.nom == moi and "|cffff8a5ctoi|r" or Nom(c.nom)) .. " · " .. Raid.Score(c.score) .. " |cff8a8070(rang " .. c.rang .. " de sa liste)|r"
+			if k <= 4 then d.scores[k] = k .. ". " .. (c.nom == moi and "|cffff8a5ctoi|r" or Nom(c.nom)) .. " · " .. Raid.Score(c.score) .. " |cff8a8070(rang " .. c.rang .. " de sa liste)|r" end
 		end
+	end
+	-- le tableau complet (la barre du score, ce que chacun porte) : la fiche, à côté du volet
+	if a.scores and #a.scores > 0 and a.poids and Raid.OuvrirFicheLue then
+		d.plus = { texte = "DÉTAILS", clic = function () Raid.OuvrirFicheLue(a) Accrocher() end }
 	end
 	if a.retire and tourne then
 		d.sous, d.etiquette, d.clos = "Tu t'es retiré du vote", { "RETIRÉ", "cendre" }, "Tu t'es retiré."
@@ -991,7 +996,7 @@ local SENS = { afaire = "toi", cours = "attente", fait = "rendu", neutre = "cend
 local function ObjetsML () return Raid.ObjetsDuCorps and Raid.ObjetsDuCorps() or {} end
 
 -- la fiche de décision, collée à droite du volet ouvert (la languette entre les deux)
-local function Accrocher ()
+function Accrocher ()
 	local fiche = _G.OpusRaidFiche
 	if not fiche or not fiche:IsShown() or not volet or not volet:IsShown() then return end
 	fiche:ClearAllPoints()
@@ -1575,6 +1580,13 @@ function Volet.RemplirDirect (r)
 			-- les noms à choisir, sur autant de rangs qu'il faut (d.candidats : ceux que la banderole ne peut pas montrer)
 			local noms = d.candidats or (ap and ap.candidats)
 			if d.candidats then boutons = nil end
+			-- (d.plus : un bouton de la ligne dépliée seulement, pas de la banderole)
+			if d.plus then
+				local avec = {}
+				for _, bt in ipairs(boutons or {}) do avec[#avec + 1] = bt end
+				avec[#avec + 1] = d.plus
+				boutons = avec
+			end
 			if boutons then
 				for _, bt in ipairs(boutons) do
 					local w

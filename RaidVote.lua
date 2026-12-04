@@ -39,10 +39,16 @@ function Raid.RecevoirAnnonce (ml, c)
 	if genre == "C" then
 		local a = Trouver(ml, tonumber(c[3]) or -1)
 		if not a then return end
+		local p1, p2, p3, p4 = (c[4] or ""):match("^(%d+)%.(%d+)%.(%d+)%.(%d+)$")
+		if not p1 then return end
+		a.poids = { perso = tonumber(p1), perdues = tonumber(p2), dernier = tonumber(p3), gain = tonumber(p4) }
 		a.scores = {}
-		for _, brut in ipairs(Raid.Liste(c[4])) do
-			local nom, score, rang = brut:match("^(.-)=([%d%.]+)=(%d+)$")
-			if nom then a.scores[#a.scores + 1] = { nom = nom, score = tonumber(score), rang = tonumber(rang) } end
+		for _, brut in ipairs(Raid.Liste(c[5])) do
+			local nom, score, rang, t1, t2, t3, t4, role = brut:match("^(.-)=([%d%.]+)=(%d+)=(%d+)%.(%d+)%.(%d+)%.(%d+)=(.*)$")
+			if nom then
+				a.scores[#a.scores + 1] = { nom = nom, score = tonumber(score), rang = tonumber(rang), role = role,
+					termes = { perso = t1 / 100, perdues = t2 / 100, dernier = t3 / 100, gain = t4 / 100 } }
+			end
 		end
 		if Raid.RafraichirVote then Raid.RafraichirVote() end
 		return

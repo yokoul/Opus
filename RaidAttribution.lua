@@ -268,15 +268,25 @@ local function CandidatsDits (a, secondes)
 	return table.concat(dits, ",")
 end
 
--- Le calcul, pour que chacun le lise dans son volet : « nom=score=rang », du meilleur au moins bon (quatre au plus).
--- Message à part (« C;x;n;… »), que les versions d'avant ignorent.
+-- Le calcul, pour que chacun le lise dans son volet et sa fiche : les poids (« 50.25.15.10 »), puis par candidat
+-- « nom=score=rang=termes=rôle », du meilleur au moins bon, les quatre termes en centièmes (« 80.45.100.0 »). Autant
+-- de candidats que le message en porte (250 octets). Message à part (« C;x;n;… »), que les versions d'avant ignorent.
 local function ScoresDits (a)
 	local r = Raid.Proposer(a.id, Raid.Presents())
-	local dits = {}
-	for k, c in ipairs(r and r.candidats or {}) do
-		if k <= 4 then dits[#dits + 1] = c.nom .. "=" .. string.format("%.1f", c.score) .. "=" .. c.rang end
+	local i = Raid.db.instantane
+	local p = i and i.poids or {}
+	local poids = table.concat({ p.perso or 0, p.perdues or 0, p.dernier or 0, p.gain or 0 }, ".")
+	local function Cent (x) return math.floor((x or 0) * 100 + 0.5) end
+	local dits, long = {}, #("C;x;" .. a.n .. ";" .. poids .. ";")
+	for _, c in ipairs(r and r.candidats or {}) do
+		local t = c.termes
+		local dit = table.concat({ c.nom, string.format("%.1f", c.score), c.rang,
+			table.concat({ Cent(t.perso), Cent(t.perdues), Cent(t.dernier), Cent(t.gain) }, "."), c.role or "" }, "=")
+		long = long + #dit + 1
+		if long > 250 then break end
+		dits[#dits + 1] = dit
 	end
-	return table.concat(dits, ",")
+	return poids, table.concat(dits, ",")
 end
 
 -- Annonce un objet et lance le délai. o = { lien, id } ; rend l'attribution.
