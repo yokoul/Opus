@@ -312,6 +312,39 @@ local function Essai ()
 		.. "puis /opus raid ouvrir. Il remplace l'instantané du site : réimporte-le après (« Du bridge » ou /opus raid import).", i.nJoueurs, #FIGURANTS))
 end
 
+-- L'essai sur de vraies listes : le groupe seul (pas de figurants), et les objets des deux premiers boss d'Ombrecroc
+-- en liste chez l'un, chez l'autre ou chez les deux ; tout le reste tombe « hors liste ». { objet, ton rang, le rang
+-- des autres } (nil : pas en liste).
+local OMBRECROC = {
+	{ 5254, 3, 1 },                   -- Spallières robustes (Rethilgore) : les deux, l'autre devant
+	{ 6633, 2, 2 },                   -- Hachoir du boucher (Tranchegriffe) : les deux au même rang
+	{ 1292, 1, nil },                 -- Fendoir du Boucher : toi seul
+	{ 6226, nil, 2 },                 -- Tablier sanglant : l'autre seul
+}
+local function EssaiOmbrecroc ()
+	local moi = Raid.MonNom()
+	local i = { id = "essai-ombrecroc-" .. time(), code = "ESSAI", taille = 5, poids = { perso = 50, perdues = 25, dernier = 15, gain = 10 },
+		joueurs = {}, souhaits = {}, sk = {}, de = {}, nJoueurs = 0, nObjets = #OMBRECROC, importe = time(), par = moi }
+	local noms = { moi }
+	for _, m in ipairs(Raid.MembresDuRaid()) do if m.nom ~= moi then noms[#noms + 1] = m.nom end end
+	for _, nom in ipairs(noms) do
+		i.joueurs[nom] = { role = "dps", perdues = Hasard(nom .. "p"), dernier = Hasard(nom .. "d"), gain = Hasard(nom .. "g"), perso = "main" }
+		i.nJoueurs = i.nJoueurs + 1
+		i.sk[#i.sk + 1] = nom
+	end
+	for _, o in ipairs(OMBRECROC) do
+		local liste = {}
+		if o[2] then liste[#liste + 1] = { nom = moi, rang = o[2] } end
+		for k = 2, #noms do if o[3] then liste[#liste + 1] = { nom = noms[k], rang = o[3] } end end
+		i.souhaits[o[1]] = liste
+	end
+	Raid.db.instantane = i
+	Msg(string.format("instantané d'essai Ombrecroc : %d joueurs, %d objets en liste (Spallières robustes et Hachoir du boucher chez tous, "
+		.. "Fendoir du Boucher chez toi, Tablier sanglant chez les autres). Le reste tombe hors liste ; rien ne part au site. "
+		.. "Il remplace l'instantané du site : /opus raid oublier pour l'effacer.", i.nJoueurs, #OMBRECROC))
+	if Opus.Rafraichir then Opus.Rafraichir() end
+end
+
 -- les candidats d'un objet de l'essai, tirés une fois pour toutes : tout le monde sauf toi, un rang de 1 à 5
 function Raid.CandidatsEssai (i, itemID)
 	if i.souhaits[itemID] then return i.souhaits[itemID] end
@@ -330,7 +363,10 @@ function Raid.Figurant (nom)
 	return i and i.essai and nom:sub(1, 6) == "Essai " or false
 end
 
-Raid.Commande("essai", "essai", "un instantané d'essai fabriqué en jeu, pour essayer une soirée en donjon à quelques-uns", Essai)
+Raid.Commande("essai", "essai [ombrecroc]", "un instantané d'essai fabriqué en jeu, pour essayer une soirée en donjon à quelques-uns ; « ombrecroc » : de vraies listes sur les deux premiers boss", function (texte)
+	if not Raid.PeutGerer() then Msg("l'essai " .. Raid.QuiPeut() .. ".") return end
+	if strtrim(texte or ""):lower() == "ombrecroc" then EssaiOmbrecroc() else Essai() end
+end)
 Raid.Commande("import", "import", "coller l'instantané du site (selon /opus raid droits)", function () Raid.OuvrirImport() end)
 -- /opus raid oublier : effacer l'instantané de ce poste (essai du mode sans liste, ou fin de l'essai en donjon)
 Raid.Commande("oublier", "oublier", "effacer l'instantané de ce poste (le butin passe en mode sans liste ; réimporte-le après)", function ()

@@ -32,7 +32,8 @@ Raid.Remettre = Remettre
 
 -- appelé à chaque attribution (Attribution.lua, SuicideKing.lua)
 function Raid.ApresAttribution (a)
-	if a.attributaire and a.attributaire == Raid.MonNom() then Remettre(a, a.attributaire, "ramasse") end
+	-- encore sur le corps : la remise est notée quand il le quitte (RaidButin.lua)
+	if a.attributaire and a.attributaire == Raid.MonNom() and not (Raid.SurCorps and Raid.SurCorps(a)) then Remettre(a, a.attributaire, "ramasse") end
 end
 
 ------------------------------------------------------------------------
@@ -214,6 +215,11 @@ end)
 ------------------------------------------------------------------------
 
 C_Timer.NewTicker(60, function ()
+	local moi = Raid.MonNom()
+	for _, a in ipairs(Raid.ARemettre()) do
+		-- le sien, resté « à remettre » (attribué sur le corps, puis ramassé sans qu'on le voie partir) : il est dans ses sacs
+		if a.attributaire == moi and not (Raid.CorpsOuvert and Raid.CorpsOuvert()) and #Trouver(a.id) > 0 then Remettre(a, moi, "ramasse") end
+	end
 	for _, a in ipairs(Raid.ARemettre()) do
 		if not a.alerte then
 			for _, ou in ipairs(Trouver(a.id)) do

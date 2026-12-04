@@ -427,7 +427,7 @@ local function Relever ()
 			-- seulement ce qu'une liste ou une règle vise
 			local plancher = #Regles() > 0 and math.max(seuil, 4) or seuil
 			local retenu = (qualite and qualite >= plancher) or voulu or RegleDe(id, nom)
-			if retenu then releves[#releves + 1] = { lien = lien, id = id, slot = slot, source = source } end
+			if retenu then releves[#releves + 1] = { lien = lien, id = id, slot = slot, source = source, corps = true } end
 		end
 	end
 	return releves
@@ -480,7 +480,7 @@ local function Garder (nouveaux)
 			if not deja and not prises[g] and ((o.attribution and g.attribution == o.attribution)
 				or (not o.attribution and not g.attribution and g.lien == o.lien and (not g.source or not o.source or g.source == o.source))) then
 				deja, prises[g] = true, true
-				g.slot, g.source, g.tente = o.slot or g.slot, o.source or g.source, nil
+				g.slot, g.source, g.tente, g.corps = o.slot or g.slot, o.source or g.source, nil, o.corps or g.corps
 			end
 		end
 		if not deja then garde[#garde + 1] = o end
@@ -572,18 +572,21 @@ Raid.Ecoute("LOOT_SLOT_CLEARED", function (slot)
 	-- un don refusé par le jeu (sacs pleins) ne compte pas si l'objet ne quitte le corps que bien plus tard
 	if d and GetTime() - (d.t or 0) > 10 then d = nil end
 	-- ce qu'on vient de donner est donné, que sa ligne ait gardé cet emplacement ou non
+	local moi = Raid.MonNom()
 	if d and d.a and not d.a.donne then
 		d.a.donne = true
-		if not d.a.remis and Raid.Remettre then Raid.Remettre(d.a, d.dest, "maitre") end
+		if not d.a.remis and Raid.Remettre then Raid.Remettre(d.a, d.dest, d.dest == moi and "ramasse" or "maitre") end
 	end
 	for _, o in ipairs(objets) do
 		if o.slot == slot then
 			local a = o.attribution
 			if a and (a.etat == "attribue" or a.etat == "de" or a.etat == "banque") then
 				a.donne = true
-				if d and d.a == a and not a.remis and Raid.Remettre then Raid.Remettre(a, d.dest, "maitre") end
+				if d and d.a == a and not a.remis and Raid.Remettre then Raid.Remettre(a, d.dest, d.dest == moi and "ramasse" or "maitre") end
+				-- le sien, ramassé à la main : il l'a
+				if a.attributaire == moi and not a.remis and Raid.Remettre then Raid.Remettre(a, moi, "ramasse") end
 			end
-			o.slot = nil
+			o.slot, o.corps = nil, nil
 			-- pas encore annoncé : donné par le menu du jeu, ou ramassé ; il n'a plus rien à faire dans la liste
 			if not o.attribution then o.parti = true end
 		end
@@ -667,6 +670,17 @@ function Raid.DesenchanterLigne (o)
 	if a then o.attribution = a end
 	Raid.RafraichirButin()
 end
+
+-- L'objet de cette attribution attend-il encore sur un corps ? (relevé sur un corps, pas encore parti.) Ce que le
+-- maître du butin s'attribue n'est « remis » qu'une fois ramassé : noté remis trop tôt, le corps rouvert ne le
+-- reconnaissait plus et le reproposait à chaque fois (sacs pleins, ou corps refermé avant de le prendre).
+function Raid.SurCorps (a)
+	for _, o in ipairs(objets) do
+		if o.corps and (o.attribution == a or (not o.attribution and o.id == a.id)) then return true end
+	end
+	return false
+end
+function Raid.CorpsOuvert () return corpsOuvert end
 
 -- les objets et les lignes de la fenêtre (simulations hors jeu)
 function Raid.ObjetsDuCorps () return objets end

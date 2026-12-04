@@ -56,6 +56,38 @@ local function Ev (e, ...) for _, f in ipairs(ecoutes[e] or {}) do f(...) end en
 local echecs = 0
 local function Verifie (quoi, ok) print((ok and "  ok   " or "  ÉCHEC ") .. quoi) if not ok then echecs = echecs + 1 end end
 
+if SACS_PLEINS then
+	-- le maître du butin se donne un objet, sacs pleins : le jeu refuse, l'objet reste sur le corps
+	GetContainerNumSlots = function () return 0 end
+	Charger("RaidRemise.lua")
+	local vraie = Raid.Remettre
+	Raid.Remettre = function (a, dest, mode) remises[#remises + 1] = a.n .. ">" .. dest .. ":" .. mode return vraie(a, dest, mode) end
+	corps = { 300 }
+	Ev("LOOT_OPENED")
+	local o = Raid.ObjetsDuCorps()[1]
+	local a = Raid.DonnerDirect(o, "Illustre Inconnu")
+	Raid.RafraichirButin()
+	Verifie("attribué à soi, pas encore remis : il est sur le corps", a and a.etat == "attribue" and not a.remis and #remises == 0)
+	Verifie("le don est tenté", #dons == 1)
+	for tour = 1, 3 do Ev("LOOT_CLOSED") Avancer(15) Ev("LOOT_OPENED") Raid.RafraichirButin() end
+	local lignes, libres = 0, 0
+	for _, x in ipairs(Raid.ObjetsDuCorps()) do if x.id == 300 then lignes = lignes + 1 if not x.attribution then libres = libres + 1 end end end
+	Verifie("corps rouvert trois fois : une seule ligne, rien à annoncer (" .. lignes .. " ligne, " .. libres .. " libre)", lignes == 1 and libres == 0)
+	Verifie("une seule attribution de toute la soirée (" .. #Raid.attributions .. ")", #Raid.attributions == 1)
+	Verifie("le don est retenté à chaque ouverture (" .. #dons .. ")", #dons == 4)
+	-- une place se libère : il le ramasse à la main, bien après la dernière tentative
+	Avancer(60)
+	Ev("LOOT_SLOT_CLEARED", 1)
+	Verifie("ramassé : remise notée une fois (" .. table.concat(remises, ", ") .. ")", #remises == 1 and remises[1] == "1>Illustre Inconnu:ramasse" and a.remis)
+	-- un objet déjà dans les sacs (Alt+clic), attribué à soi : remis d'office, comme avant
+	Raid.AjouterAuButin(Lien(301))
+	local o2
+	for _, x in ipairs(Raid.ObjetsDuCorps()) do if x.id == 301 then o2 = x end end
+	local a2 = Raid.DonnerDirect(o2, "Illustre Inconnu")
+	Verifie("objet des sacs attribué à soi : remis tout de suite", a2 and a2.remis == "Illustre Inconnu")
+	print(echecs == 0 and "TOUT PASSE" or (echecs .. " ÉCHEC(S)"))
+	return
+end
 if SANS_SOURCE then
 	corps = { 100, 300 }
 	Ev("LOOT_OPENED")
