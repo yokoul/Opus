@@ -854,7 +854,7 @@ local function Decrire (a)
 		local k, total = RangSK(moi)
 		local place = k and ("tu es " .. Ordinal(k) .. " de la liste") or "tu es hors liste"
 		d.explication = { "Personne de présent ne l'a en liste : il se joue au Suicide King.",
-			"Parmi les déclarés, le mieux placé dans la liste l'emporte, puis passe en bas." }
+			"Parmi les déclarés, le mieux placé dans la liste l'emporte, puis descend derrière les présents." }
 		if Raid.GainPawn and Raid.Comparer then
 			local _, classe = UnitClass("player")
 			local ok, g = pcall(function () return Raid.GainPawn(Raid.Comparer(moi, a.id), a.id, a.lien, classe) end)

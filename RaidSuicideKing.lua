@@ -1,8 +1,8 @@
 -- RaidSuicideKing.lua : les objets hors wishlist (ou sans candidat présent), et ceux dont personne ne veut
 -- Annonce « Suicide King » : pendant le temps réglé, les intéressés se déclarent (« Je le veux » dans leur fenêtre, ou
 -- « !sk n » dans le canal raid) ; les autres peuvent passer (« Passer », « !passe n »). Quand tous les présents ont
--- répondu, le tour finit sans attendre. L'intéressé présent le plus haut dans la liste gagne et passe en bas ; les autres
--- gardent leur ordre. Un intéressé absent de la liste passe après tous ceux qui y sont (puis le premier déclaré).
+-- répondu, le tour finit sans attendre. L'intéressé présent le plus haut dans la liste gagne et descend derrière les
+-- présents ; les absents gardent leur rang (Raid.Suicide). Un intéressé absent de la liste passe après tous ceux qui y sont (puis le premier déclaré).
 -- Sans instantané, l'annonce est un Suicide King direct : la liste de la soirée s'il y en a une, sinon le premier déclaré.
 -- Personne : désenchantement par le premier désenchanteur présent (instantané, « Z »), sinon la banque.
 -- La liste de la soirée part de l'instantané et bouge à chaque gain ; le site la recalcule depuis le rapport.
@@ -78,6 +78,23 @@ function Raid.ToutLeMondeARepondu (a)
 	return n > 0
 end
 
+-- Le gagnant descend à la place du présent le plus bas ; les présents placés sous lui remontent chacun à la place du
+-- présent d'avant, les absents ne bougent pas. Hors de la liste, il y entre en bas. presents = nil (hors groupe) : tout
+-- le monde compte comme présent. Le site rejoue la même règle depuis le rapport (counters.ts, suicide).
+function Raid.Suicide (liste, gagnant, presents)
+	local rang
+	for k, nom in ipairs(liste) do if nom == gagnant then rang = k break end end
+	if not rang then liste[#liste + 1] = gagnant return end
+	local trou = rang
+	for k = rang + 1, #liste do
+		if not presents or presents[liste[k]] then
+			liste[trou] = liste[k]
+			trou = k
+		end
+	end
+	liste[trou] = gagnant
+end
+
 function Raid.FinSK (a)
 	if a.etat ~= "sk" then return end
 	local s = Raid.Soiree()
@@ -85,9 +102,8 @@ function Raid.FinSK (a)
 	if #candidats == 0 then Raid.Desenchanter(a, " (personne en Suicide King)") return end
 	local gagnant = candidats[1]
 	local rang = pos[gagnant]
-	-- le gagnant passe en bas de la liste
-	if rang then table.remove(s.sk, rang) end
-	s.sk[#s.sk + 1] = gagnant
+	-- le gagnant descend derrière les présents, les absents gardent leur rang
+	Raid.Suicide(s.sk, gagnant, Raid.Presents())
 	s.skBouge = true
 	Raid.Attribuer(a, gagnant, "sk", string.format(" (Suicide King, %s sur %d intéressé%s)",
 		rang and ("rang " .. rang) or "hors liste", #candidats, #candidats > 1 and "s" or ""))

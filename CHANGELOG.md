@@ -3,6 +3,11 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## En cours (0.34.0-1)
+
+- **Suicide King : les absents gardent leur rang.** Le gagnant descend derrière les présents du raid, qui remontent d'un cran ; ceux qui ne sont pas là ne montent ni ne descendent.
+- *Suicide King: absent players keep their rank. The winner drops below the raid members present, who each move up one step; players who are not there neither rise nor fall.*
+
 ## 0.34.0
 
 ### Raids : la soirée et son pupitre
