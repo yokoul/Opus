@@ -78,18 +78,23 @@ end
 
 local echange                       -- { dest, objets = { itemID… } }, relevé à chaque acceptation
 
+-- le jeu d'abord (l'unité « NPC » est le partenaire de l'échange) : à l'ouverture, le texte de la fenêtre peut être
+-- encore vide, ou celui de l'échange d'avant
 local function Partenaire ()
-	local nom = TradeFrameRecipientNameText and TradeFrameRecipientNameText:GetText() or UnitName("NPC")
+	local nom = UnitName("NPC")
+	if not nom or nom == "" then nom = TradeFrameRecipientNameText and TradeFrameRecipientNameText:GetText() end
+	if nom == "" then nom = nil end
 	local m = nom and Raid.Identifier(nom, true)
 	return m and m.nom or (nom and Raid.Court(nom))
 end
 
 Raid.Ecoute("TRADE_SHOW", function ()
 	echange = nil
-	local dest = Partenaire()
-	if not dest or Raid.db.reglages.echangeAuto == false then return end
+	if Raid.db.reglages.echangeAuto == false then return end
 	-- les objets dus à ce partenaire, posés dans les cases libres de l'échange
 	C_Timer.After(0.3, function ()
+		local dest = Partenaire()
+		if not dest or not (TradeFrame and TradeFrame:IsShown()) then return end
 		local case = 1
 		for _, a in ipairs(Raid.ARemettre()) do
 			if a.attributaire == dest then
