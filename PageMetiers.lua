@@ -1,15 +1,17 @@
--- PageMetiers.lua : l'onglet Métiers. Les icônes du bandeau choisissent la vue : la vue d'ensemble (un tableau, qui a
--- quel niveau dans quel métier) ou un métier (ses artisans à gauche, en ligne d'abord, les recettes de celui qu'on
--- choisit à droite). La recherche du bandeau répond à « qui sait faire X » : elle cherche dans toutes les recettes
--- connues, les nôtres et celles reçues de la guilde.
+-- PageMetiers.lua : l'onglet Métiers, mis en page comme la banque : les vues en onglets dans le bandeau, puis une ligne
+-- de filtres (la recherche, et les icônes des métiers), des en-têtes de colonnes dorés, les lignes, une note en pied.
+-- Vue d'ensemble : un tableau, qui a quel niveau dans quel métier. Par métier : ses artisans à gauche, en ligne
+-- d'abord, les recettes de celui qu'on choisit à droite. La recherche répond à « qui sait faire X » : elle cherche
+-- dans toutes les recettes connues, les nôtres et celles reçues de la guilde.
 -- Les données viennent de Metiers.lua : lecture silencieuse de nos personnages, annonces et recettes des autres.
 local _, Opus = ...
 
-local GAUCHE, HAUTEUR_METIER, METIERS, HAUTEUR, LIGNES = 240, 36, 9, 20, 16
-local NOM_TABLEAU, COLONNE, RANGS = 156, 42, 15      -- le tableau : largeur du nom, d'une colonne de métier, lignes
+local FILTRES, ENTETE = 30, 50                       -- la ligne de filtres ; le haut de la première ligne (sous les en-têtes)
+local GAUCHE, HAUTEUR_METIER, METIERS, HAUTEUR, LIGNES = 240, 35, 8, 20, 14
+local NOM_TABLEAU, COLONNE, RANGS = 160, 42, 14      -- le tableau : largeur du nom, d'une colonne de métier, lignes
 local ICONE_ENCHANTEMENT = 136244
-local ICONE_ENSEMBLE = "Interface\\AddOns\\Opus\\Media\\Icone"
-local vue, choisi, recherche, decalage, decalageGauche, decalageTableau = "tous", nil, "", 0, 0, 0
+local VUES = { { "ensemble", "Vue d'ensemble" }, { "metier", "Par métier" } }
+local vue, metier, choisi, recherche, decalage, decalageGauche, decalageTableau = "ensemble", Opus.METIERS[1], nil, "", 0, 0, 0
 local boutons, lignes, rangs, onglets = {}, {}, {}, {}
 
 local function Icone (objet)
@@ -27,8 +29,9 @@ local function Pluriel (n, mot) return n .. " " .. mot .. (n > 1 and "s" or "") 
 local function NomRecette (r) return r[2] or ("recette n° " .. r[1]) end
 local function NomColore (a) return a.enLigne and (Opus.Couleur(a.classe) .. a.nom .. "|r") or Opus.Gris(a.nom) end
 
-local function Voir (v, cle)
-	vue, choisi, decalage, decalageGauche = v, cle, 0, 0
+-- ouvre un métier (vue « Par métier »), sur un de ses artisans si on le donne
+local function Voir (ligne, cle)
+	vue, metier, choisi, decalage, decalageGauche = "metier", ligne, cle, 0, 0
 	Opus.Rafraichir()
 end
 
@@ -72,10 +75,10 @@ local function Couples (trouvees)
 			end
 			vus[cle].trouvees = vus[cle].trouvees + 1
 		end
-	elseif vue ~= "tous" then
+	else
 		for _, a in ipairs(Opus.Artisans()) do
 			for _, m in ipairs((Opus.MetiersDe(a.nom))) do
-				if m.ligne == vue then liste[#liste + 1] = { a = a, m = m, cle = a.nom .. "|" .. m.ligne } end
+				if m.ligne == metier then liste[#liste + 1] = { a = a, m = m, cle = a.nom .. "|" .. m.ligne } end
 			end
 		end
 	end
@@ -163,10 +166,13 @@ local function RafraichirTableau (cadre)
 			end
 		end
 	end
-	t.titre:SetText("Artisans" .. Opus.Gris(" · " .. #liste))
+	local n = math.min(#liste, RANGS)
 	t.vide:SetShown(#liste == 0)
+	t.ascenseur:SetHeight(math.max(n, 1) * HAUTEUR)
 	t.ascenseur:Recaler(decalageTableau, #liste, RANGS)
-	return 30 + RANGS * HAUTEUR
+	-- les filets des colonnes s'arrêtent à la dernière ligne
+	for _, f in ipairs(t.filets) do f:SetHeight(ENTETE - 28 + math.max(n, 1) * HAUTEUR) f:SetShown(#liste > 0) end
+	return cadre.Pied(ENTETE + math.max(n, 1) * HAUTEUR + 10, Pluriel(#liste, "artisan") .. " · un clic sur un niveau ouvre ses recettes.")
 end
 
 local function RafraichirDetail (cadre)
@@ -182,7 +188,7 @@ local function RafraichirDetail (cadre)
 		choisi, decalage = courant and courant.cle, 0
 	end
 
-	d.sousTitre:SetText(trouvees and Pluriel(#couples, "artisan") or (Opus.NomMetier(vue) .. Opus.Gris(" · " .. Pluriel(#couples, "artisan"))))
+	d.entetes[1]:SetText(trouvees and "Artisan" or Opus.NomMetier(metier))
 	decalageGauche = math.max(0, math.min(decalageGauche, #couples - METIERS))
 	for i, b in ipairs(boutons) do
 		local c = couples[i + decalageGauche]
@@ -243,22 +249,28 @@ local function RafraichirDetail (cadre)
 	end
 	d.vide:SetShown(vide ~= nil)
 	d.vide:SetText(vide or "")
-	d.titre:SetText(titre)
+	d.entetes[3]:SetText(trouvees and "Recette" or "Recettes")
+	d.entetes[4]:SetShown(trouvees ~= nil)
 	d.ascenseur:Recaler(decalage, #liste, LIGNES)
-	return 22 + METIERS * HAUTEUR_METIER
+	return cadre.Pied(ENTETE + METIERS * HAUTEUR_METIER + 10, titre)
 end
 
 local function Rafraichir (cadre)
-	for _, o in ipairs(onglets) do o.choisi:SetShown(recherche == "" and o.vue == vue) end
+	cadre.vues:Maj()
+	-- les icônes des métiers : le filtre de la vue « Par métier »
+	for _, o in ipairs(onglets) do
+		o:SetShown(vue == "metier")
+		o.choisi:SetShown(recherche == "" and o.vue == metier)
+	end
 	-- le tableau d'ensemble, sauf pendant une recherche (ses résultats se lisent dans la vue en deux colonnes)
-	local ensemble = vue == "tous" and recherche == ""
+	local ensemble = vue == "ensemble" and recherche == ""
 	cadre.tableau:SetShown(ensemble)
 	cadre.detail:SetShown(not ensemble)
 	if ensemble then return RafraichirTableau(cadre) end
 	return RafraichirDetail(cadre)
 end
 
--- une icône du bandeau : la vue d'ensemble ou un métier
+-- une icône de la ligne de filtres : un métier
 local function Onglet (barre, v, icone, titre, texte)
 	local o = CreateFrame("Button", nil, barre)
 	o.vue = v
@@ -279,23 +291,39 @@ local function Onglet (barre, v, icone, titre, texte)
 	return o
 end
 
+-- un filet discret : horizontal sous les en-têtes, vertical entre les colonnes
+local function Filet (parent, alpha)
+	local f = parent:CreateTexture(nil, "BORDER")
+	f:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, alpha or 0.25)
+	return f
+end
+
 local function ConstruireTableau (cadre, t)
 	local largeur = Opus.LARGEUR - 30
-	t.titre = Opus.Section(t)
-	t.titre:SetPoint("TOPLEFT", 2, -6)
+	local h = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	h:SetPoint("TOPLEFT", 4, -FILTRES - 4) h:SetText("Artisan")
+	t.filets = {}
 	for k, ligne in ipairs(Opus.METIERS) do
-		local h = CreateFrame("Button", nil, t)
-		h:SetSize(22, 22)
-		h:SetPoint("TOP", t, "TOPLEFT", NOM_TABLEAU + (k - 1) * COLONNE + COLONNE / 2, -2)
-		local i = h:CreateTexture(nil, "ARTWORK")
+		local b = CreateFrame("Button", nil, t)
+		b:SetSize(18, 18)
+		b:SetPoint("TOP", t, "TOPLEFT", NOM_TABLEAU + (k - 1) * COLONNE + COLONNE / 2, -FILTRES + 1)
+		local i = b:CreateTexture(nil, "ARTWORK")
 		i:SetAllPoints() i:SetTexture(Opus.IconeMetier(ligne)) i:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		Opus.Bulle(h, Opus.NomMetier(ligne), "Clic : les artisans de ce métier.")
-		h:SetScript("OnClick", function () PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) Voir(ligne) end)
+		Opus.Bulle(b, Opus.NomMetier(ligne), "Clic : les artisans de ce métier.")
+		b:SetScript("OnClick", function () PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) Voir(ligne) end)
+		-- le filet à gauche de la colonne
+		local f = Filet(t, 0.12)
+		f:SetWidth(1)
+		f:SetPoint("TOPLEFT", NOM_TABLEAU + (k - 1) * COLONNE, -FILTRES + 2)
+		t.filets[k] = f
 	end
+	local sous = Filet(t)
+	sous:SetHeight(1)
+	sous:SetPoint("TOPLEFT", 0, -ENTETE + 2) sous:SetPoint("TOPRIGHT", -16, -ENTETE + 2)
 	for i = 1, RANGS do
 		local l = CreateFrame("Frame", nil, t)
 		l:SetSize(largeur - 16, HAUTEUR)
-		l:SetPoint("TOPLEFT", 0, -30 - (i - 1) * HAUTEUR)
+		l:SetPoint("TOPLEFT", 0, -ENTETE - (i - 1) * HAUTEUR)
 		-- une ligne sur deux légèrement teintée : on suit le personnage jusqu'à la dernière colonne
 		if i % 2 == 0 then
 			local fond = l:CreateTexture(nil, "BACKGROUND")
@@ -336,11 +364,11 @@ local function ConstruireTableau (cadre, t)
 		rangs[i] = l
 	end
 	t.vide = t:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-	t.vide:SetPoint("TOPLEFT", 20, -70)
+	t.vide:SetPoint("TOPLEFT", 4, -ENTETE - 3)
 	t.vide:SetWidth(largeur - 60) t.vide:SetJustifyH("LEFT") t.vide:SetSpacing(4)
 	t.vide:SetText("Aucun métier connu pour l'instant.\nLes tiens se lisent à la connexion ; ceux de la guilde arrivent quand les membres se connectent avec l'addon.")
 	t.ascenseur = Opus.Ascenseur(t, function (d) decalageTableau = d Opus.Rafraichir() end)
-	t.ascenseur:SetPoint("TOPRIGHT", -2, -30)
+	t.ascenseur:SetPoint("TOPRIGHT", -2, -ENTETE)
 	t.ascenseur:SetHeight(RANGS * HAUTEUR)
 end
 
@@ -348,12 +376,25 @@ local function ConstruireDetail (cadre, d)
 	local droite = Opus.LARGEUR - 30 - GAUCHE - 14
 	-- à gauche : les artisans
 	d.gauche = CreateFrame("Frame", nil, d)
-	d.gauche:SetPoint("TOPLEFT", 0, 0)
-	d.gauche:SetSize(GAUCHE, 22 + METIERS * HAUTEUR_METIER)
+	d.gauche:SetPoint("TOPLEFT", 0, -ENTETE)
+	d.gauche:SetSize(GAUCHE, METIERS * HAUTEUR_METIER)
+	-- les en-têtes : l'artisan et son niveau à gauche, les recettes (et qui les fait, en recherche) à droite
+	d.entetes = {}
+	for k, e in ipairs { { 4, "Artisan" }, { GAUCHE - 70, "Niveau" }, { GAUCHE + 14, "Recettes" }, { GAUCHE + 14 + 264, "Artisan" } } do
+		local h = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		h:SetPoint("TOPLEFT", e[1], -FILTRES - 4) h:SetText(e[2])
+		d.entetes[k] = h
+	end
+	local sous = Filet(d)
+	sous:SetHeight(1)
+	sous:SetPoint("TOPLEFT", 0, -ENTETE + 2) sous:SetPoint("TOPRIGHT", -16, -ENTETE + 2)
+	local entre = Filet(d, 0.12)
+	entre:SetWidth(1)
+	entre:SetPoint("TOPLEFT", GAUCHE + 6, -FILTRES + 2) entre:SetHeight(ENTETE - FILTRES + METIERS * HAUTEUR_METIER)
 	for i = 1, METIERS do
 		local b = CreateFrame("Button", nil, d.gauche)
 		b:SetSize(GAUCHE - 14, HAUTEUR_METIER - 2)
-		b:SetPoint("TOPLEFT", 0, -22 - (i - 1) * HAUTEUR_METIER)
+		b:SetPoint("TOPLEFT", 0, -(i - 1) * HAUTEUR_METIER)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		Opus.Survol(b)
 		b.choisi = b:CreateTexture(nil, "BACKGROUND")
@@ -375,7 +416,7 @@ local function ConstruireDetail (cadre, d)
 				return
 			end
 			-- choisir un artisan sort de la recherche, dans son métier
-			vue, choisi, decalage = self.c.m.ligne, self.c.cle, 0
+			vue, metier, choisi, decalage = "metier", self.c.m.ligne, self.c.cle, 0
 			if recherche ~= "" then cadre.recherche:SetText("") end
 			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 			Opus.Rafraichir()
@@ -391,19 +432,15 @@ local function ConstruireDetail (cadre, d)
 		b:SetScript("OnLeave", GameTooltip_Hide)
 		boutons[i] = b
 	end
-	d.sousTitre = Opus.Section(d)
-	d.sousTitre:SetPoint("TOPLEFT", 2, -2)
 	d.ascenseurGauche = Opus.Ascenseur(d.gauche, function (v) decalageGauche = v Opus.Rafraichir() end)
-	d.ascenseurGauche:SetPoint("TOPRIGHT", -2, -22)
+	d.ascenseurGauche:SetPoint("TOPRIGHT", -2, 0)
 	d.ascenseurGauche:SetHeight(METIERS * HAUTEUR_METIER)
 
 	-- à droite : les recettes
-	d.titre = Opus.Section(d)
-	d.titre:SetPoint("TOPLEFT", GAUCHE + 14, -2)
 	for i = 1, LIGNES do
 		local l = CreateFrame("Button", nil, d)
 		l:SetSize(droite - 16, HAUTEUR)
-		l:SetPoint("TOPLEFT", GAUCHE + 14, -22 - (i - 1) * HAUTEUR)
+		l:SetPoint("TOPLEFT", GAUCHE + 14, -ENTETE - (i - 1) * HAUTEUR)
 		l:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		Opus.Survol(l)
 		l.icone = l:CreateTexture(nil, "ARTWORK")
@@ -420,35 +457,26 @@ local function ConstruireDetail (cadre, d)
 		lignes[i] = l
 	end
 	d.vide = d:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-	d.vide:SetPoint("TOPLEFT", GAUCHE + 20, -60)
+	d.vide:SetPoint("TOPLEFT", GAUCHE + 18, -ENTETE - 3)
 	d.vide:SetWidth(droite - 40) d.vide:SetJustifyH("LEFT") d.vide:SetSpacing(4)
 	d.ascenseur = Opus.Ascenseur(d, function (v) decalage = v Opus.Rafraichir() end)
-	d.ascenseur:SetPoint("TOPRIGHT", -2, -22)
+	d.ascenseur:SetPoint("TOPRIGHT", -2, -ENTETE)
 	d.ascenseur:SetHeight(LIGNES * HAUTEUR)
 end
 
 local function Construire (cadre, barre)
-	-- le bandeau : la vue d'ensemble, puis une icône par métier
-	local precedent
-	local function Poser (o)
-		if precedent then o:SetPoint("LEFT", precedent, "RIGHT", 6, 0) else o:SetPoint("LEFT", 0, 0) end
-		o:SetScript("OnClick", function (self)
-			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-			-- choisir une vue sort de la recherche
-			if recherche ~= "" then cadre.recherche:SetText("") end
-			Voir(self.vue)
-		end)
-		onglets[#onglets + 1] = o
-		precedent = o
-	end
-	Poser(Onglet(barre, "tous", ICONE_ENSEMBLE, "Vue d'ensemble", "Qui a quel niveau dans quel métier."))
-	for _, ligne in ipairs(Opus.METIERS) do
-		Poser(Onglet(barre, ligne, Opus.IconeMetier(ligne), Opus.NomMetier(ligne), "Les artisans de ce métier et leurs recettes."))
-	end
+	-- les vues, en onglets dans le bandeau (comme la banque)
+	cadre.vues = Opus.Onglets(barre, VUES, function () return vue end, function (v)
+		vue, decalage, decalageGauche, decalageTableau = v, 0, 0, 0
+		-- changer de vue sort de la recherche
+		if recherche ~= "" then cadre.recherche:SetText("") end
+		Opus.Rafraichir()
+	end)
 
-	local s = CreateFrame("EditBox", nil, barre, "SearchBoxTemplate")
-	s:SetSize(170, 20)
-	s:SetPoint("RIGHT", -2, 0)
+	-- la ligne de filtres : la recherche, puis les icônes des métiers (vue « Par métier »)
+	local s = CreateFrame("EditBox", nil, cadre, "SearchBoxTemplate")
+	s:SetSize(200, 20)
+	s:SetPoint("TOPLEFT", 8, -2)
 	s:SetAutoFocus(false)
 	s:HookScript("OnTextChanged", function (self)
 		local texte = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -459,18 +487,48 @@ local function Construire (cadre, barre)
 	s:SetScript("OnEnterPressed", EditBox_ClearFocus)
 	cadre.recherche = s
 	Opus.Bulle(s, "Qui sait faire…", "Cherche une recette chez tous les artisans connus : tes personnages et ceux de la guilde dont les recettes sont arrivées.")
+	local precedent
+	for _, ligne in ipairs(Opus.METIERS) do
+		local o = Onglet(cadre, ligne, Opus.IconeMetier(ligne), Opus.NomMetier(ligne), "Les artisans de ce métier et leurs recettes.")
+		o:SetSize(22, 22)
+		if precedent then o:SetPoint("LEFT", precedent, "RIGHT", 8, 0) else o:SetPoint("LEFT", s, "RIGHT", 18, 0) end
+		o:SetScript("OnClick", function (self)
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			if recherche ~= "" then cadre.recherche:SetText("") end
+			Voir(self.vue)
+		end)
+		onglets[#onglets + 1] = o
+		precedent = o
+	end
 
 	for _, k in ipairs { "tableau", "detail" } do
 		cadre[k] = CreateFrame("Frame", nil, cadre)
-		cadre[k]:SetPoint("TOPLEFT") cadre[k]:SetPoint("TOPRIGHT") cadre[k]:SetHeight(22 + METIERS * HAUTEUR_METIER)
+		cadre[k]:SetPoint("TOPLEFT") cadre[k]:SetPoint("TOPRIGHT") cadre[k]:SetHeight(ENTETE + METIERS * HAUTEUR_METIER)
 	end
 	ConstruireTableau(cadre, cadre.tableau)
 	ConstruireDetail(cadre, cadre.detail)
+
+	-- le pied, comme à la banque : ce qu'on regarde, puis d'où viennent les données
+	cadre.total = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cadre.total:SetJustifyH("LEFT")
+	cadre.aide = cadre:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	cadre.aide:SetWidth(Opus.LARGEUR - 34) cadre.aide:SetJustifyH("LEFT")
+	cadre.aide:SetText("Les métiers se lisent à la connexion, les recettes quand on ouvre la fenêtre du métier ; chaque addon les partage à la guilde. "
+		.. "On ne voit que les membres qui ont l'addon.")
+	-- pose le pied à cette hauteur ; rend la hauteur utile de la page
+	function cadre.Pied (y, texte)
+		cadre.total:SetPoint("TOPLEFT", 2, -y)
+		cadre.total:SetText(texte or "")
+		cadre.aide:SetPoint("TOPLEFT", 2, -y - 16)
+		local h = cadre.aide:GetStringHeight()
+		return y + 16 + math.ceil(type(h) == "number" and h or 24) + 6
+	end
 end
 
 -- la vue et la recherche, posées de l'extérieur (le banc d'essai)
 function Opus.VoirMetiers (v, mot)
-	vue, choisi, recherche, decalage, decalageGauche, decalageTableau = v or "tous", nil, mot or "", 0, 0, 0
+	vue, metier = (v == nil or v == "tous") and "ensemble" or "metier", tonumber(v) or metier
+	choisi, recherche, decalage, decalageGauche, decalageTableau = nil, mot or "", 0, 0, 0
 	if Opus.Rafraichir then Opus.Rafraichir() end
 end
 
