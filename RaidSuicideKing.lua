@@ -159,9 +159,9 @@ Raid.Ecoute("GROUP_ROSTER_UPDATE", function ()
 end)
 
 -- Au désenchantement : le désenchanteur, sinon la banque (au banquier, qu'on lui remet s'il n'est pas le maître du
--- butin). comment : ajouté à l'annonce.
-function Raid.Desenchanter (a, comment)
-	local qui = Raid.Desenchanteur()
+-- butin). comment : ajouté à l'annonce. banque : droit à la banque, même avec un désenchanteur présent.
+function Raid.Desenchanter (a, comment, banque)
+	local qui = not banque and Raid.Desenchanteur() or nil
 	local banquier = Raid.Banquier()
 	a.etat, a.attributaire = qui and "de" or "banque", qui or (banquier ~= Raid.MonNom() and banquier or nil)
 	a.evenementA = Raid.Noter("A", { tombe = a.evenementT, attributaire = qui or "", voie = a.etat })
@@ -169,7 +169,7 @@ function Raid.Desenchanter (a, comment)
 	if Raid.DiffuserAttribution then Raid.DiffuserAttribution(a) end
 	if Raid.Detaillees() or a.decision then
 		Raid.Annoncer(string.format("#%d %s%s : %s.", a.n, a.lien, comment or "",
-			qui and ("désenchantement par " .. qui) or ("aucun désenchanteur présent, pour la banque (" .. banquier .. ")")))
+			qui and ("désenchantement par " .. qui) or ((banque and "" or "aucun désenchanteur présent, ") .. "pour la banque (" .. banquier .. ")")))
 	else
 		Raid.Annoncer(string.format("#%d %s » %s.", a.n, a.lien, qui and ("désenchantement (" .. qui .. ")") or "banque"))
 	end

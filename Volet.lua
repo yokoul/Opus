@@ -1106,6 +1106,8 @@ local function DecrireObjet (o, presents)
 	if Raid.DesenchanterLibre(o, r) then
 		local qui = Raid.Desenchanteur and Raid.Desenchanteur()
 		boutons[#boutons + 1] = { texte = qui and "DÉSENCHANTER" or "POUR LA BANQUE", clic = function () Raid.DesenchanterLigne(o) end }
+		-- avec un désenchanteur, la banque reste un choix : une pièce que la guilde veut garder
+		if qui then boutons[#boutons + 1] = { texte = "BANQUE", clic = function () Raid.DesenchanterLigne(o, true) end } end
 		if not qui then
 			d.explication[#d.explication + 1] = "Aucun désenchanteur : « Pour la banque » le remet au banquier de la soirée (toi, sauf choix dans le pupitre). Choisis un désenchanteur en pied du volet."
 		end
@@ -1594,17 +1596,25 @@ function Volet.RemplirDirect (r)
 				avec[#avec + 1] = d.plus
 				boutons = avec
 			end
+			-- les boutons passent à la ligne quand ils ne tiennent plus (le maître du butin en a jusqu'à cinq)
+			local rangs = 0
 			if boutons then
 				for _, bt in ipairs(boutons) do
 					local w
-					if bt.principal then w = f.prim else isec = isec + 1 w = f.secs[isec] end
-					if w then
-						w:Poser(bt.texte) w:SetScript("OnClick", bt.clic) w:ClearAllPoints() w:SetPoint("TOPLEFT", x, -h - 8) w:Show()
-						x = x + w:GetWidth() + 14
+					if bt.principal then w = f.prim
+					else
+						isec = isec + 1
+						if not f.secs[isec] then f.secs[isec] = BoutonSecond(f, "", nil) end
+						w = f.secs[isec]
 					end
+					w:Poser(bt.texte)
+					if x > 10 and x + w:GetWidth() > INTERIEUR - 8 then x, rangs = 10, rangs + 1 end
+					w:SetScript("OnClick", bt.clic) w:ClearAllPoints() w:SetPoint("TOPLEFT", x, -h - 8 - rangs * 34) w:Show()
+					x = x + w:GetWidth() + 14
 				end
+				-- les noms à choisir commencent sous les boutons
+				if noms and x > 10 then x, rangs = 10, rangs + 1 end
 			end
-			local rangs = 0
 			if noms then
 				for i, c in ipairs(noms) do
 					local w = f.noms[i]

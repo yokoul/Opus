@@ -3,6 +3,12 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.35.4
+
+- **Volet du maître du butin : les boutons ne débordent plus.** Ils passent à la ligne quand ils ne tiennent pas sur une seule.
+- **Un bouton « Banque »** à côté de « Désenchanter », pour un objet que personne de présent n'a en liste : il part au banquier de la soirée même quand un désenchanteur est là.
+- *Master looter panel: buttons now wrap instead of overflowing, and a "Banque" button sends an unlisted item straight to the guild bank even when a disenchanter is present.*
+
 ## 0.35.3
 
 - **Le volet s'ouvre sur les objets du corps.** Quand le maître du butin ouvre un corps, le volet revient à l'onglet « Objets », au lieu de rester sur l'onglet affiché la fois d'avant.

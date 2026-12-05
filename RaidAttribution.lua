@@ -229,7 +229,8 @@ end
 
 -- Un objet que personne de présent n'a en liste, envoyé droit au désenchantement par le maître du butin : ni annonce,
 -- ni délai, ni Suicide King. Il est noté au rapport comme les autres (T puis A « de »). Rend l'attribution.
-function Raid.DesenchanterObjet (o)
+-- banque : droit à la banque de guilde (au banquier de la soirée), même avec un désenchanteur présent.
+function Raid.DesenchanterObjet (o, banque)
 	local actif, raison = Raid.Actif()
 	if not actif then Msg(raison .. ".") return nil end
 	if not Raid.PeutGerer() then Msg("désenchantement " .. Raid.QuiPeut() .. ".") return nil end
@@ -243,7 +244,7 @@ function Raid.DesenchanterObjet (o)
 	for nom in pairs(presents or {}) do noms[#noms + 1] = nom end
 	table.sort(noms)
 	a.evenementT = Raid.Noter("T", { boss = Raid.dernierBoss or "", item = o.id, presents = noms })
-	Raid.Desenchanter(a, " (hors liste)")
+	Raid.Desenchanter(a, " (hors liste)", banque)
 	return a
 end
 

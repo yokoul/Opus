@@ -664,9 +664,10 @@ function Raid.DesenchanterLibre (o, r)
 	if o.attribution then return false end
 	return r == nil or #r.candidats == 0
 end
-function Raid.DesenchanterLigne (o)
+-- banque : l'envoyer à la banque de guilde même s'il y a un désenchanteur
+function Raid.DesenchanterLigne (o, banque)
 	if not o or o.attribution then return end
-	local a = Raid.DesenchanterObjet(o)
+	local a = Raid.DesenchanterObjet(o, banque)
 	if a then o.attribution = a end
 	Raid.RafraichirButin()
 end
