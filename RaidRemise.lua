@@ -72,6 +72,14 @@ local function TempsRestant (sac, slot)
 	return nil
 end
 
+-- Lié sans temps d'échange restant (la pierre de foyer, un objet déjà équipé) : le jeu refuserait de le poser.
+local function Echangeable (sac, slot)
+	if not MOTIF or not ItemLocation or not (C_Item and C_Item.IsBound) then return true end
+	local ok, lie = pcall(C_Item.IsBound, ItemLocation:CreateFromBagAndSlot(sac, slot))
+	if not ok or not lie then return true end
+	return TempsRestant(sac, slot) ~= nil
+end
+
 ------------------------------------------------------------------------
 -- l'échange
 ------------------------------------------------------------------------
@@ -95,21 +103,39 @@ Raid.Ecoute("TRADE_SHOW", function ()
 	C_Timer.After(0.3, function ()
 		local dest = Partenaire()
 		if not dest or not (TradeFrame and TradeFrame:IsShown()) then return end
-		local case = 1
+		local dus, pris = {}, {}
 		for _, a in ipairs(Raid.ARemettre()) do
-			if a.attributaire == dest then
-				local ou = Trouver(a.id)[1]
-				while case <= 6 and GetTradePlayerItemLink(case) do case = case + 1 end
-				if ou and case <= 6 then
-					ClearCursor()
-					Prendre(ou[1], ou[2])
-					ClickTradeButton(case)
-					case = case + 1
-				elseif not ou then
-					Msg(a.lien .. " pour " .. dest .. " n'est pas dans tes sacs.")
+			if a.attributaire == dest then dus[#dus + 1] = a end
+		end
+		-- un objet à la fois : posé dans la foulée du précédent, le jeu peut refuser le suivant ; deux exemplaires du
+		-- même objet prennent chacun leur emplacement des sacs
+		local k = 0
+		local function Poser ()
+			k = k + 1
+			local a = dus[k]
+			if not a or not TradeFrame:IsShown() then return end
+			local ou, lie
+			for _, e in ipairs(Trouver(a.id)) do
+				local cle = e[1] * 100 + e[2]
+				if not pris[cle] then
+					if Echangeable(e[1], e[2]) then ou = e pris[cle] = true break end
+					lie = true
 				end
 			end
+			if not ou then
+				Msg(a.lien .. " pour " .. dest .. (lie and " est lié : il ne s'échange pas." or " n'est pas dans tes sacs."))
+				return Poser()
+			end
+			local case = 1
+			while case <= 6 and GetTradePlayerItemLink(case) do case = case + 1 end
+			if case > 6 then return end
+			ClearCursor()
+			Prendre(ou[1], ou[2])
+			ClickTradeButton(case)
+			ClearCursor()
+			C_Timer.After(0.5, Poser)
 		end
+		Poser()
 	end)
 end)
 

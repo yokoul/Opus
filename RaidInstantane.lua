@@ -390,8 +390,27 @@ Raid.Commande("import", "import", "coller l'instantané du site (selon /opus rai
 Raid.Commande("oublier", "oublier", "effacer l'instantané de ce poste (le butin passe en mode sans liste ; réimporte-le après)", function ()
 	if not Raid.PeutGerer() then Msg("oublier l'instantané " .. Raid.QuiPeut() .. ".") return end
 	local i = Raid.db.instantane
-	if not i then Msg("aucun instantané sur ce poste.") return end
+	if not i then
+		-- les restes d'un essai déjà oublié (une soirée hors guilde) : ses annonces et ses objets
+		local s = Raid.db.soiree
+		if s and not s.guilde and #Raid.attributions > 0 and Raid.OublierAttributions and Raid.OublierAttributions() then
+			if Raid.ViderButin then Raid.ViderButin() end
+			Msg("aucun instantané sur ce poste ; les annonces de l'essai sont effacées.")
+			if Raid.RafraichirButin then Raid.RafraichirButin() end
+			return
+		end
+		Msg("aucun instantané sur ce poste.")
+		return
+	end
 	Raid.db.instantane = nil
+	-- un essai ne laisse rien derrière lui : ni objets au butin, ni annonces à remettre
+	if i.essai and Raid.OublierAttributions then
+		if Raid.OublierAttributions() then
+			if Raid.ViderButin then Raid.ViderButin() end
+		else
+			Msg("un tour de l'essai tourne encore : ses annonces restent ; refais /opus raid oublier quand il est fini.")
+		end
+	end
 	Msg((i.essai and "instantané d'essai" or ("instantané " .. tostring(i.id or ""))) .. " effacé : le butin passe en mode sans liste "
 		.. "(Annoncer lance un Suicide King, Donner à… donne directement). Réimporte-le avec « Du bridge » ou /opus raid import.")
 	if Raid.RafraichirButin then Raid.RafraichirButin() end

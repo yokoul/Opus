@@ -623,6 +623,11 @@ end)
 
 -- Alt+clic sur un objet des sacs (maître du butin, soirée ouverte) : il rejoint les objets du butin, à annoncer (un
 -- objet ramassé, ou gardé après le corps) ; l'annonce reste un geste à part.
+-- la fin d'un essai : plus rien dans le butin
+function Raid.ViderButin ()
+	wipe(objets)
+	if f and f:IsShown() then f:Hide() end
+end
 function Raid.AjouterAuButin (lien)
 	local id = ItemID(lien)
 	if not id then return end

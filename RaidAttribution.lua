@@ -509,6 +509,7 @@ Raid.Ecoute("ENCOUNTER_END", function (_, nom, _, _, reussi) if reussi == 1 then
 
 -- La décision des officiers, pour le raid et le progress, à tout moment avant l'attribution (pendant le délai, le vote,
 -- ou après une égalité) : à un candidat, en Suicide King ou au désenchantement, avec un motif obligatoire.
+local FINS_EN_COURS = { delai = true, vote = true, sk = true, trancher = true }
 local DECIDABLE = { delai = true, vote = true, trancher = true }
 Raid.Decidable = function (a) return a and DECIDABLE[a.etat] or false end
 function Raid.Decider (a, nom, voie, motif)
@@ -593,6 +594,15 @@ function Raid.EtatAttribution (a)
 	if a.etat == "de" then return "#" .. a.n .. " désenchantement" .. (a.attributaire and (" : " .. a.attributaire) or "") .. remise end
 	if a.etat == "banque" then return "#" .. a.n .. " pour la banque" end
 	return ""
+end
+
+-- La fin d'un essai (/opus raid oublier) : ses annonces ne restent pas à remettre. Un tour encore en cours les garde
+-- (son minuteur tourne) ; rend vrai si tout est effacé.
+function Raid.OublierAttributions ()
+	for _, a in ipairs(Raid.attributions) do if FINS_EN_COURS[a.etat] then return false end end
+	wipe(Raid.attributions)
+	if Raid.db.soiree then Raid.db.soiree.attributionsGardees = nil end
+	return true
 end
 
 -- À la déconnexion (et à chaque rechargement), les attributions de la soirée sont gardées telles quelles, avec l'heure

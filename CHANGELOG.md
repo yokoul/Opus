@@ -22,6 +22,8 @@ Les retours du premier raid de guilde (Pic Rochenoire, 5 décembre).
 - **Où en est le partage** : le pied de l'onglet dit si tes métiers ont été annoncés à la guilde et à quelle heure, si l'annonce attend parce que tu es en instance ou en combat, et si ton bridge les envoie au site. Au survol d'un artisan, la date à laquelle ses niveaux ont été reçus.
 
 ### Corrections
+- Échange automatique : le gagnant est reconnu dès l'ouverture de l'échange, les objets se posent un par un, et un objet lié (la pierre de foyer d'un essai) n'est plus tenté.
+- `/opus raid oublier` après un essai efface aussi ses objets et ses annonces.
 - Plus d'erreur Lua en combat quand un message système arrive : le jeu masque alors son texte aux addons, Opus le laisse passer sans le lire.
 - Le maj-clic sur un objet (recettes, contenu et journal de la banque) remet bien son lien dans la discussion.
 
