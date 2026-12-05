@@ -3,7 +3,9 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
-## En cours (0.35.4-5)
+## En cours (0.35.4-7)
+
+- **Métiers : où en est le partage.** Le pied de l'onglet dit si tes métiers ont été annoncés à la guilde (et à quelle heure), si l'annonce attend parce que tu es en instance ou en combat, et si ton bridge les envoie au site. Au survol d'un artisan, la date à laquelle ses niveaux ont été reçus.
 
 - **Volet : l'état d'une ligne se lit au bord gauche.** Ce qui t'attend colle au bord avec un liseré orange ; un tour qui tourne (objections, vote, Suicide King) est en retrait avec un liseré bleu ; ce qui est fini est plus en retrait encore, pâli. Plus besoin de déplier une ligne pour savoir où elle en est.
 - `/opus raid essai corps` : seul et hors groupe, trois objets posés dans le volet du maître du butin, pour l'essayer sans monter un groupe.

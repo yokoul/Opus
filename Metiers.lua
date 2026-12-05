@@ -175,7 +175,7 @@ function Opus.Artisans ()
 	for nom, f in pairs(Base()) do
 		if Visible(nom, f) then
 			local m = Opus.TrouverMembre(nom)
-			liste[#liste + 1] = { nom = nom, classe = f.classe or (m and m.classe), distant = f.distant and true or false,
+			liste[#liste + 1] = { nom = nom, classe = f.classe or (m and m.classe), distant = f.distant and true or false, recu = f.recu,
 				enLigne = (m and m.enLigne) or nom == Opus.MonNom() }
 		end
 	end
@@ -276,8 +276,37 @@ local function Publier ()
 	end
 	table.sort(t)
 	Opus.Envoyer(table.concat({ "T", nom, f.classe or "", table.concat(t, ",") }, Opus.FS))
+	f.annonce = time()
 end
 Opus.PublierMetiers = Publier
+
+-- Où en est le partage des métiers de ce personnage, en deux phrases pour le pied de l'onglet : l'annonce à la guilde
+-- (partie, en attente, coupée) et le site (le bridge de ce poste, ou pas). C'est la réponse à « pourquoi mes métiers
+-- ne sont pas à jour chez les autres ».
+function Opus.EtatPartageMetiers ()
+	local f = Base()[Opus.MonNom()]
+	local guilde
+	if not Opus.PartageMetiers() then
+		guilde = Opus.Rouge("Partage coupé") .. " : tes métiers restent sur ce poste (Réglages > Mes métiers)."
+	elseif not f or f.distant or not next(f.metiers or {}) then
+		guilde = "Tes métiers ne sont pas encore lus."
+	elseif (InCombatLockdown and InCombatLockdown()) or (IsInInstance and IsInInstance()) then
+		guilde = Opus.Normal("Annonce en attente") .. " : le jeu bloque les messages d'addon en instance et en combat, elle partira à la sortie."
+	elseif f.annonce then
+		guilde = Opus.Vert("Annoncés à la guilde") .. " à " .. date("%H:%M", f.annonce) .. " : les membres en ligne hors instance les ont."
+	else
+		guilde = "Annonce à la guilde dans la minute qui suit ta connexion."
+	end
+	local flux = type(OpusBridgeFeed) == "table" and OpusBridgeFeed
+	local site
+	if Opus.BridgeActif and Opus.BridgeActif() and flux and tonumber(flux.recu) then
+		site = Opus.Vert("Bridge actif") .. " : relevé du site du " .. date("%d.%m à %H:%M", tonumber(flux.recu))
+			.. " ; tes métiers y partent à chaque /reload ou déconnexion."
+	else
+		site = Opus.Normal("Pas de bridge sur ce poste") .. " : tes métiers ne vont pas sur le site, et tu ne vois que les artisans croisés en ligne."
+	end
+	return guilde, site
+end
 
 -- les changements arrivent par rafales (plusieurs fenêtres ouvertes à la suite) : une annonce, une fois le calme revenu
 local annonce

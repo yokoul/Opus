@@ -348,6 +348,7 @@ local function ConstruireTableau (cadre, t)
 				GameTooltip:SetText(a.nom)
 				GameTooltip:AddLine(("%s %d / %d"):format(self.m.nom, self.m.niveau, self.m.max), 1, 1, 1)
 				GameTooltip:AddLine(Etat(a, self.m), 0.7, 0.7, 0.7)
+				if a.distant and a.recu then GameTooltip:AddLine("Niveaux reçus le " .. date("%d.%m à %H:%M", a.recu), 0.7, 0.7, 0.7) end
 				GameTooltip:AddLine("Clic : ses recettes" .. (a.distant and " · clic droit : chuchoter" or ""), 0.5, 0.5, 0.5)
 				GameTooltip:Show()
 			end)
@@ -513,14 +514,15 @@ local function Construire (cadre, barre)
 	-- le pied, comme à la banque : ce qu'on regarde, puis d'où viennent les données
 	cadre.total = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	cadre.total:SetJustifyH("LEFT")
-	cadre.aide = cadre:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	cadre.aide = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	cadre.aide:SetWidth(Opus.LARGEUR - 34) cadre.aide:SetJustifyH("LEFT")
-	cadre.aide:SetText("Les métiers se lisent à la connexion, les recettes quand on ouvre la fenêtre du métier ; chaque addon les partage à la guilde. "
-		.. "On ne voit que les membres qui ont l'addon.")
 	-- pose le pied à cette hauteur ; rend la hauteur utile de la page
 	function cadre.Pied (y, texte)
 		cadre.total:SetPoint("TOPLEFT", 2, -y)
 		cadre.total:SetText(texte or "")
+		-- où en est le partage de tes propres métiers : l'annonce à la guilde, puis le site
+		local guilde, site = Opus.EtatPartageMetiers()
+		cadre.aide:SetText(guilde .. "\n" .. site .. "\n" .. Opus.Gris("On ne voit que les membres qui ont l'addon (0.35 ou plus) ; leurs recettes arrivent quand on les ouvre, ou par le site."))
 		cadre.aide:SetPoint("TOPLEFT", 2, -y - 16)
 		local h = cadre.aide:GetStringHeight()
 		return y + 16 + math.ceil(type(h) == "number" and h or 24) + 6
