@@ -3,6 +3,8 @@
 -- porter à son niveau, mieux que ce qu'il porte ; Pawn décide s'il est installé). L'infobulle est celle de l'objet.
 -- Journal : les entrées et sorties de la banque, objets et or, de la plus récente à la plus ancienne.
 local _, Opus = ...
+-- (Forever n'a plus GetItemInfo en global : il vit dans C_Item)
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 local HAUTEUR, LIGNES = 20, 14
 local decalages = { contenu = 0, journal = 0 }

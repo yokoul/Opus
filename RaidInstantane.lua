@@ -2,6 +2,8 @@
 -- Le site calcule tout (wishlists validées, compteurs normalisés, poids votés, Suicide King) ; l'addon ne fait que le
 -- lire pour la soirée. Un nouvel import remplace l'ancien en entier.
 local _, Opus = ...
+-- (Forever n'a plus GetItemInfo en global : il vit dans C_Item)
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local Raid = Opus.Raid
 local Msg = Raid.Msg
 

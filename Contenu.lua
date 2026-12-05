@@ -9,6 +9,8 @@
 -- (sans les cases, 0.26.0) est encore lu, et « W » (0.27.0 à 0.28.2 : lettre déjà prise par les liaisons Discord, qui
 -- le recevaient à sa place ; Lien.lua le renvoie ici).
 local _, Opus = ...
+-- (Forever n'a plus GetItemInfo en global : il vit dans C_Item)
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 local FS = Opus.FS
 local CASES = MAX_GUILDBANK_SLOTS_PER_TAB or 98

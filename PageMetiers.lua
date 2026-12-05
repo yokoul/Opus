@@ -5,6 +5,8 @@
 -- dans toutes les recettes connues, les nôtres et celles reçues de la guilde.
 -- Les données viennent de Metiers.lua : lecture silencieuse de nos personnages, annonces et recettes des autres.
 local _, Opus = ...
+-- (Forever n'a plus GetItemInfo en global : il vit dans C_Item)
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 local FILTRES, ENTETE = 30, 50                       -- la ligne de filtres ; le haut de la première ligne (sous les en-têtes)
 local GAUCHE, HAUTEUR_METIER, METIERS, HAUTEUR, LIGNES = 240, 35, 8, 20, 14
