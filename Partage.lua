@@ -421,6 +421,7 @@ local function Republier ()
 		prevu, redit = false, GetTime()
 		if Opus.PublierSpe then Opus.PublierSpe(true) end
 		if Opus.PublierPersos then C_Timer.After(5 + math.random() * 10, Opus.PublierPersos) end
+		if Opus.PublierMetiers then C_Timer.After(15 + math.random() * 15, Opus.PublierMetiers) end
 	end)
 end
 

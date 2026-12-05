@@ -94,6 +94,11 @@ local function ConstruireReglages (cadre)
 	cadre.dureeNotif = Opus.Menu(cadre, 220, DUREES, function () return Opus.db.dureeNotif or 10 end, function (v) Opus.db.dureeNotif = v end)
 	cadre.dureeNotif:SetPoint("TOPLEFT", X_CONTROLE, y)
 	Ligne(40)
+	Libelle("Mes métiers", "Annoncer à la guilde les métiers de ce personnage, et envoyer ses recettes à qui les demande.")
+	cadre.metiers = Opus.Menu(cadre, 220, { { true, "Partagés avec la guilde" }, { false, "Gardés pour moi" } },
+		function () return Opus.PartageMetiers() end, function (v) Commande("metiers partage " .. (v and "oui" or "non")) end)
+	cadre.metiers:SetPoint("TOPLEFT", X_CONTROLE, y)
+	Ligne(40)
 	Libelle("Teinte des boutons", "Le bouton du jeu, ou une teinte des planches d'Opus. Au prochain /reload.")
 	local teintes = {}
 	for _, t in ipairs(Opus.TEINTES) do teintes[#teintes + 1] = { t[1], t[2] } end

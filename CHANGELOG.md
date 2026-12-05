@@ -3,11 +3,14 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
-## En cours (0.34.1-3)
+## En cours (0.34.1-4)
 
-- **Nouvel onglet « Métiers ».** Les métiers de tes personnages et leur niveau sont lus à la connexion ; les recettes d'un métier sont lues en silence quand tu ouvres sa fenêtre. L'onglet les montre par personnage, avec les composants au survol et une recherche dans toutes tes recettes. Pour l'instant, tes propres personnages seulement : le partage avec la guilde vient ensuite.
+- **Nouvel onglet « Métiers ».** Les métiers de tes personnages et leur niveau sont lus à la connexion ; les recettes d'un métier sont lues en silence quand tu ouvres sa fenêtre.
+- **Les artisans de la guilde.** Chaque addon annonce à la guilde les métiers de son personnage ; le menu de l'onglet montre, métier par métier, qui le pratique et à quel niveau, en ligne d'abord. Ouvrir un artisan lui demande ses recettes, qui arrivent en quelques secondes. Clic droit : lui chuchoter.
+- **« Qui sait faire X »** : la recherche de l'onglet cherche dans toutes les recettes connues, les tiennes et celles reçues de la guilde.
+- **Partage réglable** : Réglages > Mes métiers, ou `/opus metiers partage non`, pour garder ses métiers pour soi.
 - **La grille des grades** quitte la barre d'onglets : elle est maintenant une vue des Réglages (Réglages > Grades).
-- *New "Métiers" (professions) tab: your characters' professions and levels are read at login, and a profession's recipes are read silently when you open its window. Own characters only for now; guild sharing comes next. The rank grid moved to Réglages > Grades.*
+- *New "Métiers" (professions) tab: professions and levels are read at login, recipes silently when you open a profession window. Each addon announces its character's professions to the guild; pick a profession to see who has it, open a crafter to fetch their recipes, and search "who can craft X" across everything known. Sharing can be turned off in Réglages. The rank grid moved to Réglages > Grades.*
 
 ## 0.34.1
 

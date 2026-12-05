@@ -129,13 +129,31 @@ local function Cliquer (ou)
 		end
 	end
 end
+-- des métiers à montrer : un personnage à nous, un artisan de la guilde dont les recettes sont arrivées, un autre non
+if Opus.db then
+	Opus.db.metiers = {
+		["Moi Meme"] = { classe = "WARLOCK", metiers = {
+			[171] = { nom = "Alchimie", niveau = 242, max = 300, principal = true, lu = 1795000000, recettes = { { 7837, "Huile de feu", 6371, "6359:2,3371:1" }, { 13607, "Ench. de plastron", false, "11082:1" } } },
+			[182] = { nom = "Herboristerie", niveau = 238, max = 300, principal = true } } },
+		["Seliane Dor"] = { distant = true, classe = "MAGE", metiers = {
+			[171] = { nom = "Alchimie", niveau = 300, max = 300, principal = true, lu = 5, n = 2, recettesLu = 5, recettes = { { 7836, false, 6370 }, { 99, "Huile rare", false } } } } },
+		["Brannok Fer"] = { distant = true, metiers = { [171] = { nom = "Alchimie", niveau = 120, max = 150, principal = true, lu = 9, n = 14 }, [164] = { nom = "Forge", niveau = 10, max = 75 } } },
+	}
+end
 -- chaque onglet de la fenêtre, ses vues, ses boutons
 Slash("")
-for _, p in ipairs(Opus.PagesPourEssai and Opus.PagesPourEssai() or { "guilde", "groupe", "raids", "banque", "grades", "essais", "reglages" }) do
+Slash("metiers") Slash("metiers partage non") Slash("metiers partage oui")
+for _, p in ipairs(Opus.PagesPourEssai and Opus.PagesPourEssai() or { "guilde", "groupe", "raids", "banque", "metiers", "essais", "reglages" }) do
 	if Opus.Afficher then
 		if _G.OpusFenetre and not _G.OpusFenetre.montre then Slash("") end
 		Essayer("onglet " .. p, Opus.Afficher, p) Avancer(2)
 		Cliquer("onglet " .. p)
+		if p == "metiers" and Opus.VoirMetiers then
+			for _, essai in ipairs { { 171 }, { 164 }, { 333 }, { "miens", "huile" }, { 171, "introuvable" }, { "miens" } } do
+				Essayer("métiers, vue " .. tostring(essai[1]) .. " " .. (essai[2] or ""), Opus.VoirMetiers, essai[1], essai[2]) Avancer(1)
+				Cliquer("métiers, vue " .. tostring(essai[1]))
+			end
+		end
 		-- une seconde passe : ce que les clics ont fait apparaître (une vue, une fiche)
 		if _G.OpusFenetre and not _G.OpusFenetre.montre then Slash("") end
 		Essayer("onglet " .. p .. " (retour)", Opus.Afficher, p) Avancer(2)

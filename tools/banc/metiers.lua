@@ -2,10 +2,26 @@
 -- lu dans la fenêtre d'un autre (lien de métier)
 local addon = arg[1] or "."
 local ecoutes, cmds = {}, {}
-local Opus = { db = {}, Msg = function () end, Normal = tostring, Gris = tostring,
-	Ecoute = function (e, f) ecoutes[e] = f end, Commande = function (mot, _, _, f) cmds[mot] = f end, MonNom = function () return "Moi Meme" end }
+-- un client : son Opus, ses messages envoyés (le canal de guilde du banc les porte à l'autre)
+local enLigne = { ["Moi Meme"] = true, ["Autre Joueur"] = true }
+local function Client (nom)
+	local o = { db = { recettes = {} }, Msg = function () end, Normal = tostring, Gris = tostring, envoyes = {}, recepteurs = {},
+		FS = ";", RS = "~", MAX_MSG = 250, ecoutes = {}, cmds = {} }
+	o.Ecoute = function (e, f) o.ecoutes[e] = o.ecoutes[e] or f end
+	o.Commande = function (mot, _, _, f) o.cmds[mot] = f end
+	o.MonNom = function () return nom end
+	o.Envoyer = function (m) o.envoyes[#o.envoyes + 1] = m end
+	o.EstMembre = function (n, expediteur) return n == expediteur end
+	o.TrouverMembre = function (n) return enLigne[n] ~= nil and { nom = n, enLigne = enLigne[n], classe = "MAGE" } or nil end
+	return o
+end
+local Opus = Client("Moi Meme")
+ecoutes, cmds = Opus.ecoutes, Opus.cmds
 time = os.time
-C_Timer = { After = function (_, f) f() end }
+local horloge = 1000
+GetTime = function () return horloge end
+IsInGuild = function () return true end
+C_Timer = { After = function (_, f) f() end, NewTimer = function (_, f) f() return { Cancel = function () end } end }
 UnitClass = function () return "Chasseur", "HUNTER" end
 local niveau = 172
 GetProfessions = function () return 6, nil, 5 end
@@ -70,3 +86,68 @@ ecoutes.SKILL_LINES_CHANGED()
 Dire(#Opus.MetiersDe("Moi Meme") == 1, "sans réponse du jeu, rien n'est retiré")
 Dire(Opus.ArtisansConnus()[1] == "Moi Meme", "le personnage est dans la liste des artisans")
 cmds.metiers()
+
+-- le partage : un second client, sans métier, reçoit l'annonce, demande les recettes et les reçoit
+local function Porter (de, vers, nom)
+	local n = #de.envoyes
+	for _, m in ipairs(de.envoyes) do
+		local enregistrements, champs = {}, {}
+		for e in (m .. "~"):gmatch("(.-)~") do enregistrements[#enregistrements + 1] = e end
+		for c in (enregistrements[1] .. ";"):gmatch("(.-);") do champs[#champs + 1] = c end
+		if vers.recepteurs[champs[1]] then vers.recepteurs[champs[1]](enregistrements, champs, nom) end
+	end
+	de.envoyes = {}
+	return n
+end
+GetProfessions = function () return 6 end
+local Autre = Client("Autre Joueur")
+assert(loadfile(addon .. "/Metiers.lua"))(nil, Autre)
+Opus.envoyes = {}
+Opus.PublierMetiers()
+Dire(#Opus.envoyes == 1 and Opus.envoyes[1]:match("^T;Moi Meme;HUNTER;165:180:225:1:4:%d+$") ~= nil, "l'annonce : " .. tostring(Opus.envoyes[1]))
+Porter(Opus, Autre, "Moi Meme")
+local am, _, distant = Autre.MetiersDe("Moi Meme")
+Dire(distant and #am == 1 and am[1].nom == "Travail du cuir" and am[1].niveau == 180 and am[1].n == 4 and not am[1].aJour and #am[1].recettes == 0,
+	"l'autre client connaît le métier, son niveau et le nombre de recettes, pas encore les recettes")
+Dire(#Autre.ArtisansConnus() == 0 and #Autre.Artisans() == 1 and Autre.Artisans()[1].distant, "il est dans les artisans de la guilde, pas dans ses personnages")
+Dire(Autre.DemanderRecettes("Moi Meme", 165) == "demande" and Autre.DemanderRecettes("Moi Meme", 165) == "attente", "la demande part une fois")
+-- un imposteur annonce à la place d'un autre : refusé
+Autre.recepteurs.T(nil, { "T", "Moi Meme", "MAGE", "171:300:300:1:9:5" }, "Un Tiers")
+Dire(#Autre.MetiersDe("Moi Meme") == 1, "on n'annonce que son propre personnage")
+Porter(Autre, Opus, "Autre Joueur")
+Dire(#Opus.envoyes >= 1 and Opus.envoyes[1]:match("^t;Moi Meme;165;%d+;1;%d+~") ~= nil, "l'artisan répond : " .. #Opus.envoyes .. " message(s)")
+local long = 0
+for _, m in ipairs(Opus.envoyes) do long = math.max(long, #m) end
+Dire(long <= 250, "aucun message ne dépasse 250 octets (" .. long .. ")")
+Porter(Opus, Autre, "Moi Meme")
+am = Autre.MetiersDe("Moi Meme")
+local noms = {}
+for _, r in ipairs(am[1].recettes) do noms[#noms + 1] = tostring(r[1]) .. "=" .. tostring(r[3]) end
+table.sort(noms)
+Dire(am[1].aJour and table.concat(noms, " ") == "10=279978 11=5 12=2304 13=false", "les recettes arrivent, avec leur objet : " .. table.concat(noms, " "))
+Dire(Autre.DemanderRecettes("Moi Meme", 165) == nil, "à jour : plus rien à demander")
+-- une grosse liste : plusieurs messages, tous sous la limite, et tout arrive
+local grosses = {}
+for i = 1, 120 do grosses[i] = { 1229000 + i, "Recette " .. i, 279000 + i, "" } end
+Opus.db.metiers["Moi Meme"].metiers[165].recettes = grosses
+Opus.db.metiers["Moi Meme"].metiers[165].lu = os.time() + 10
+horloge = horloge + 200
+Opus.PublierMetiers()
+Porter(Opus, Autre, "Moi Meme")
+Dire(not Autre.MetiersDe("Moi Meme")[1].aJour and Autre.DemanderRecettes("Moi Meme", 165) == "demande", "une lecture plus récente est annoncée : on redemande")
+Porter(Autre, Opus, "Autre Joueur")
+long = 0
+for _, m in ipairs(Opus.envoyes) do long = math.max(long, #m) end
+local n = Porter(Opus, Autre, "Moi Meme")
+am = Autre.MetiersDe("Moi Meme")
+Dire(n > 1 and long <= 250 and #am[1].recettes == 120 and am[1].aJour, ("120 recettes en %d messages de %d octets au plus"):format(n, long))
+-- partage coupé : ni annonce, ni réponse
+Opus.cmds.metiers("partage non")
+horloge = horloge + 200
+Opus.PublierMetiers()
+Opus.recepteurs.t({ "t;?;Moi Meme;165" }, { "t", "?", "Moi Meme", "165" }, "Autre Joueur")
+Dire(#Opus.envoyes == 0, "partage coupé : rien n'est envoyé")
+-- hors ligne : on ne demande pas
+enLigne["Moi Meme"] = false
+Autre.db.metiers["Moi Meme"].metiers[165].lu = os.time() + 99
+Dire(Autre.DemanderRecettes("Moi Meme", 165) == "absent", "artisan hors ligne : pas de demande")
