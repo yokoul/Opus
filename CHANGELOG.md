@@ -3,35 +3,28 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
-## En cours (0.35.4-7)
+## 0.36.0
 
-- **Métiers : où en est le partage.** Le pied de l'onglet dit si tes métiers ont été annoncés à la guilde (et à quelle heure), si l'annonce attend parce que tu es en instance ou en combat, et si ton bridge les envoie au site. Au survol d'un artisan, la date à laquelle ses niveaux ont été reçus.
+Les retours du premier raid de guilde (Pic Rochenoire, 5 décembre).
 
-- **Volet : l'état d'une ligne se lit au bord gauche.** Ce qui t'attend colle au bord avec un liseré orange ; un tour qui tourne (objections, vote, Suicide King) est en retrait avec un liseré bleu ; ce qui est fini est plus en retrait encore, pâli. Plus besoin de déplier une ligne pour savoir où elle en est.
-- `/opus raid essai corps` : seul et hors groupe, trois objets posés dans le volet du maître du butin, pour l'essayer sans monter un groupe.
+### Butin : le maître du butin
+- **Le volet s'ouvre en combat.** Un clic sur la languette l'ouvre à tout moment. Chez le maître du butin, il ne se referme plus tout seul à l'entrée en combat ; chez les autres, il se referme pour dégager l'écran et se rouvre d'un clic.
+- **L'état d'une ligne se lit au bord gauche**, sans la déplier : ce qui t'attend colle au bord avec un liseré orange ; un tour qui tourne est en retrait, en bleu pour les objections, en or pour un vote, en violet pour un Suicide King ; ce qui est fini est plus en retrait encore, pâli.
+- **À l'ouverture d'un corps, le volet revient à l'onglet « Objets ».**
+- **Les boutons ne débordent plus** : ils passent à la ligne. Un bouton **« Banque »** s'ajoute à côté de « Désenchanter » pour un objet que personne de présent n'a en liste.
+- **« Tout ramasser »** (Réglages > Butin > Objets du corps, coupé par défaut) : à l'ouverture d'un corps, le maître du butin prend tous les objets relevés ; ils restent dans le butin de la soirée et se remettent par échange, sans revenir au corps après le délai d'objection. Il lui faut de la place dans les sacs ; un objet ramassé ne s'échange que pendant un temps limité. Nouveau : à essayer en donjon avant un raid.
+- `/opus raid essai corps` : seul et hors groupe, trois objets posés dans le volet, pour l'essayer sans monter un groupe.
+
+### Le site, par le bridge
+- **Les données du site arrivent au `/reload`.** Jusqu'ici, l'instantané, les listes et les métiers apportés par le bridge n'étaient relus qu'à une vraie reconnexion. Avec le client opus-bridge 0.6.0, un `/reload` suffit, après un premier redémarrage du jeu (le temps qu'il découvre l'addon « Opus Bridge (données) » créé par le client). Dans l'onglet Raids, « Du bridge » adopte ensuite le nouvel instantané.
+
+### Métiers
+- **Où en est le partage** : le pied de l'onglet dit si tes métiers ont été annoncés à la guilde et à quelle heure, si l'annonce attend parce que tu es en instance ou en combat, et si ton bridge les envoie au site. Au survol d'un artisan, la date à laquelle ses niveaux ont été reçus.
+
+### Corrections
 - Le maj-clic sur un objet (recettes, contenu et journal de la banque) remet bien son lien dans la discussion.
 
-- **Les données du site arrivent au `/reload`.** Jusqu'ici, l'instantané, les listes et les métiers apportés par le bridge n'étaient relus qu'à une vraie reconnexion : un `/reload` gardait ceux de la connexion d'avant. Avec le client opus-bridge 0.6.0, un `/reload` suffit (après un premier redémarrage du jeu, le temps qu'il découvre le dossier OpusBridgeData créé par le client).
-- *Site data now arrives on `/reload` (with opus-bridge 0.6.0 and one game restart): snapshots, lists and professions no longer need a full relog.*
-
-- **« Tout ramasser » pour le maître du butin** (Réglages > Butin > Objets du corps, coupé par défaut). À l'ouverture d'un corps, il prend tous les objets relevés dans ses sacs ; ils restent dans le butin de la soirée, s'annoncent et s'attribuent comme avant, et se remettent par échange. Il n'a plus à revenir au corps après le délai d'objection. Il lui faut de la place dans les sacs ; un objet ramassé ne s'échange que pendant un temps limité.
-- *"Loot everything" for the master looter (off by default): on opening a corpse, tracked items go to the master looter's bags and are handed out by trade, so there is no need to walk back to the corpse.*
-
-## 0.35.4
-
-- **Volet du maître du butin : les boutons ne débordent plus.** Ils passent à la ligne quand ils ne tiennent pas sur une seule.
-- **Un bouton « Banque »** à côté de « Désenchanter », pour un objet que personne de présent n'a en liste : il part au banquier de la soirée même quand un désenchanteur est là.
-- *Master looter panel: buttons now wrap instead of overflowing, and a "Banque" button sends an unlisted item straight to the guild bank even when a disenchanter is present.*
-
-## 0.35.3
-
-- **Le volet s'ouvre sur les objets du corps.** Quand le maître du butin ouvre un corps, le volet revient à l'onglet « Objets », au lieu de rester sur l'onglet affiché la fois d'avant.
-- *The loot panel opens on the corpse's items: when the master looter opens a corpse, the panel switches back to the "Objets" tab.*
-
-## 0.35.2
-
-- **Le volet du butin s'ouvre en combat.** Un clic sur la languette l'ouvre à tout moment : en raid, le maître du butin est presque toujours en combat pendant qu'il attribue. Chez lui, le volet ne se referme plus tout seul à l'entrée en combat ; chez les autres, il se referme pour dégager l'écran, et se rouvre d'un clic.
-- *The loot panel now opens in combat. Clicking its tab opens it at any time; for the master looter it no longer closes when combat starts.*
+*First guild raid feedback. Loot: the panel opens in combat and stays open for the master looter; a row's state shows on its left edge (orange: your move; blue, gold, purple: objection, vote, Suicide King running; faded: done); the panel returns to the "Objets" tab when a corpse opens; buttons wrap, with a new "Banque" button; optional "loot everything" for the master looter, handing items out by trade. Site data (snapshot, lists, professions) now arrives on `/reload` with opus-bridge 0.6.0, after one game restart. Professions: the tab footer shows whether your professions were announced to the guild and sent to the site.*
 
 ## 0.35.1
 
