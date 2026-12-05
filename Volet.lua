@@ -54,7 +54,8 @@ local function Texte (parent, police, couleur, couche)
 	return t
 end
 
-local BLEU_TOUR = { 0.36, 0.58, 0.96 }     -- le liseré d'un tour qui tourne (délai, vote, Suicide King)
+local BLEU_TOUR = { 0.36, 0.58, 0.96 }     -- le liseré d'un tour qui tourne : le délai d'objection
+local VIOLET_SK = { 0.72, 0.48, 0.90 }     -- … et le Suicide King
 local function Aplat (parent, couleur, alpha, couche)
 	local t = parent:CreateTexture(nil, couche or "ARTWORK")
 	t:SetTexture(BLANC8) t:SetVertexColor(couleur[1], couleur[2], couleur[3], alpha or 1)
@@ -1577,7 +1578,9 @@ function Volet.RemplirDirect (r)
 		f.retrait = retrait
 		f:SetWidth(INTERIEUR - retrait)
 		f.lisere:SetShown(e.p <= 2)
-		local teinte = e.p == 0 and C.braise or BLEU_TOUR
+		-- (chaque sorte de tour a sa teinte : objections en bleu, vote en or, Suicide King en violet)
+		local sorte = d.etiquette and tostring(d.etiquette[1]) or ""
+		local teinte = e.p == 0 and C.braise or sorte:find("SUICIDE", 1, true) and VIOLET_SK or sorte:find("VOTE", 1, true) and C.orVif or BLEU_TOUR
 		f.lisere:SetVertexColor(teinte[1], teinte[2], teinte[3], 1)
 		f.lisere:SetWidth(e.p == 0 and 4 or 3)
 		f.fond:SetShown(f.cle == deplie)
