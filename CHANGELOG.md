@@ -3,6 +3,12 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## En cours (0.34.1-3)
+
+- **Nouvel onglet « Métiers ».** Les métiers de tes personnages et leur niveau sont lus à la connexion ; les recettes d'un métier sont lues en silence quand tu ouvres sa fenêtre. L'onglet les montre par personnage, avec les composants au survol et une recherche dans toutes tes recettes. Pour l'instant, tes propres personnages seulement : le partage avec la guilde vient ensuite.
+- **La grille des grades** quitte la barre d'onglets : elle est maintenant une vue des Réglages (Réglages > Grades).
+- *New "Métiers" (professions) tab: your characters' professions and levels are read at login, and a profession's recipes are read silently when you open its window. Own characters only for now; guild sharing comes next. The rank grid moved to Réglages > Grades.*
+
 ## 0.34.1
 
 - **Suicide King : les absents gardent leur rang.** Le gagnant descend derrière les présents du raid, qui remontent d'un cran ; ceux qui ne sont pas là ne montent ni ne descendent.

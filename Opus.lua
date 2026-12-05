@@ -2,7 +2,7 @@
 local ADDON, Opus = ...
 _G.Opus = Opus
 Opus.version = "0.34.1"
-Opus.build = "0.34.1-2"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.build = "0.34.1-3"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
@@ -25,6 +25,7 @@ local DEFAUTS = {
 	objets = {},                -- [id] = nom d'un objet vu à la banque, tant que le jeu ne le connaît pas
 	registre = {},              -- [guilde] = { [id] = prêt, remboursement ou remise } (Registre.lua)
 	mesPersos = {},             -- [guilde] = { [personnage] = true } : nos personnages, vus sur ce compte
+	metiers = {},               -- [personnage] = { classe, vu, metiers = { [ligne] = métier et recettes } } (Metiers.lua)
 	spes = {},                  -- [membre] = { arbre, icone, points, t } : sa spé, annoncée par son addon (Specs.lua)
 	journal = { evenements = {}, releve = 0 },  -- journal de guilde : arrivées, départs, grades (Journal.lua)
 	minimap = { angle = 200, cache = false },   -- bouton de la minimap (Minimap.lua)

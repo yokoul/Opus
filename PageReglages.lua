@@ -206,16 +206,21 @@ local function ConstruireReglages (cadre)
 	cadre.hauteur = -y + 8
 end
 
--- trois vues dans le bandeau : les réglages, ceux du butin (ReglagesButin.lua : raids et donjons, pour ne pas charger
--- la vue de base), et « À propos » (PageAPropos.lua), qui n'est plus un onglet à part
+-- quatre vues dans le bandeau : les réglages, ceux du butin (ReglagesButin.lua : raids et donjons, pour ne pas charger
+-- la vue de base), la grille des grades (PageGrades.lua) et « À propos » (PageAPropos.lua), qui ne sont plus des onglets
+-- à part
 local vue = "reglages"
-local VUES = { { "reglages", "Réglages" }, { "butin", "Butin" }, { "apropos", "À propos" } }
+local VUES = { { "reglages", "Réglages" }, { "butin", "Butin" }, { "grades", "Grades" }, { "apropos", "À propos" } }
+-- la grille des grades avait son bandeau (état, boutons) : il passe en tête de sa vue
+local BANDEAU_GRADES = 30
 
 local function Rafraichir (cadre)
 	cadre.vues:Maj()
 	cadre.reglages:SetShown(vue == "reglages")
 	cadre.butin:SetShown(vue == "butin")
 	cadre.apropos:SetShown(vue == "apropos")
+	cadre.grades:SetShown(vue == "grades")
+	if vue == "grades" then return BANDEAU_GRADES + (Opus.Grades.rafraichir(cadre.grades.contenu) or 0) end
 	if vue == "apropos" then return Opus.APropos.rafraichir(cadre.apropos) end
 	if vue == "butin" then return Opus.ReglagesButin.rafraichir(cadre.butin) end
 	return RafraichirReglages(cadre.reglages)
@@ -223,13 +228,19 @@ end
 
 local function Construire (cadre, barre)
 	cadre.vues = Opus.Onglets(barre, VUES, function () return vue end, function (v) vue = v Opus.Rafraichir() end)
-	for _, k in ipairs({ "reglages", "butin", "apropos" }) do
+	for _, k in ipairs({ "reglages", "butin", "grades", "apropos" }) do
 		cadre[k] = CreateFrame("Frame", nil, cadre)
 		cadre[k]:SetPoint("TOPLEFT") cadre[k]:SetPoint("TOPRIGHT") cadre[k]:SetHeight(1)
 	end
 	ConstruireReglages(cadre.reglages)
 	Opus.ReglagesButin.construire(cadre.butin)
 	Opus.APropos.construire(cadre.apropos)
+	local g = cadre.grades
+	g.bandeau = CreateFrame("Frame", nil, g)
+	g.bandeau:SetPoint("TOPLEFT") g.bandeau:SetPoint("TOPRIGHT") g.bandeau:SetHeight(BANDEAU_GRADES - 6)
+	g.contenu = CreateFrame("Frame", nil, g)
+	g.contenu:SetPoint("TOPLEFT", 0, -BANDEAU_GRADES) g.contenu:SetPoint("TOPRIGHT", 0, -BANDEAU_GRADES) g.contenu:SetHeight(1)
+	Opus.Grades.construire(g.contenu, g.bandeau)
 end
 
 Opus.Page("reglages", "Réglages", Construire, Rafraichir)

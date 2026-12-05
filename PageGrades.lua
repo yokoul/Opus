@@ -186,4 +186,5 @@ local function Construire (cadre, barre)
 		.. "l'écrit dans la discussion).")
 end
 
-Opus.Page("grades", "Grades", Construire, Rafraichir)
+-- une vue des Réglages (PageReglages.lua), plus un onglet à part : l'onglet est passé aux Métiers
+Opus.Grades = { construire = Construire, rafraichir = Rafraichir }

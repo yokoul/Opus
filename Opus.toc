@@ -24,6 +24,7 @@ Contenu.lua
 Lien.lua
 Notes.lua
 Niveaux.lua
+Metiers.lua
 Envies.lua
 Groupe.lua
 Invitation.lua
@@ -52,6 +53,7 @@ PageRegistre.lua
 PageContenu.lua
 PageBanque.lua
 PageGrades.lua
+PageMetiers.lua
 Editeur.lua
 Reglages.lua
 PageEssais.lua
