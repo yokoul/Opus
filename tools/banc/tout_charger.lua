@@ -143,6 +143,7 @@ end
 -- chaque onglet de la fenêtre, ses vues, ses boutons
 Slash("")
 Slash("metiers") Slash("metiers partage non") Slash("metiers partage oui")
+Slash("raid essai corps")
 for _, p in ipairs(Opus.PagesPourEssai and Opus.PagesPourEssai() or { "guilde", "groupe", "raids", "banque", "metiers", "essais", "reglages" }) do
 	if Opus.Afficher then
 		if _G.OpusFenetre and not _G.OpusFenetre.montre then Slash("") end

@@ -363,9 +363,25 @@ function Raid.Figurant (nom)
 	return i and i.essai and nom:sub(1, 6) == "Essai " or false
 end
 
-Raid.Commande("essai", "essai [ombrecroc]", "un instantané d'essai fabriqué en jeu, pour essayer une soirée en donjon à quelques-uns ; « ombrecroc » : de vraies listes sur les deux premiers boss", function (texte)
+-- L'essai d'un corps, seul et hors groupe : l'instantané d'Ombrecroc, puis trois objets posés dans le butin comme si
+-- un corps venait de s'ouvrir, un en liste et deux hors liste. Pour voir le volet du maître du butin (ses lignes, ses
+-- boutons, l'ouverture en combat) sans monter un groupe. Aucun corps n'existe : rien ne se donne, et « Tout ramasser »
+-- ne s'essaie qu'en donjon.
+local function EssaiCorps ()
+	if IsInGroup() then Msg("l'essai du corps se fait seul, hors groupe : en groupe, ouvre un vrai corps.") return end
+	if not Raid.AjouterAuButin then return end
+	EssaiOmbrecroc()
+	for _, id in ipairs { 5254, 2901, 6948 } do
+		local _, lien = GetItemInfo(id)
+		Raid.AjouterAuButin(lien or ("|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[Objet " .. id .. "]|h|r"))
+	end
+	Msg("essai du corps : trois objets posés dans le volet, un en liste et deux hors liste. Rien ne se donne (il n'y a pas de corps) ; /opus raid oublier pour finir.")
+end
+
+Raid.Commande("essai", "essai [ombrecroc|corps]", "un instantané d'essai fabriqué en jeu, pour essayer une soirée en donjon à quelques-uns ; « ombrecroc » : de vraies listes sur les deux premiers boss ; « corps » : seul, trois objets posés dans le volet du maître du butin", function (texte)
 	if not Raid.PeutGerer() then Msg("l'essai " .. Raid.QuiPeut() .. ".") return end
-	if strtrim(texte or ""):lower() == "ombrecroc" then EssaiOmbrecroc() else Essai() end
+	local mot = strtrim(texte or ""):lower()
+	if mot == "ombrecroc" then EssaiOmbrecroc() elseif mot == "corps" then EssaiCorps() else Essai() end
 end)
 Raid.Commande("import", "import", "coller l'instantané du site (selon /opus raid droits)", function () Raid.OuvrirImport() end)
 -- /opus raid oublier : effacer l'instantané de ce poste (essai du mode sans liste, ou fin de l'essai en donjon)
