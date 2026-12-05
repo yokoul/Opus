@@ -176,3 +176,132 @@ Opus.Commande("niveaux", "niveaux [60|paliers|tous|aucun]", "annonce des montée
 	if MODES[reste] then Opus.db.annonceNiveaux = reste end
 	Opus.Msg("annonce des montées de niveau : " .. MODES[Opus.db.annonceNiveaux or "60"] .. Opus.Gris(" (/opus niveaux 60, paliers, tous ou aucun)"))
 end)
+
+------------------------------------------------------------------------
+-- Diagnostic des métiers : ce que Forever laisse lire (compétences du personnage, recettes à l'ouverture d'une fenêtre
+-- de métier). /opus diagmetiers, puis ouvrir ses métiers un à un ; tout part dans OpusDB.diagMetiers, lisible après un
+-- /reload. Provisoire : sert à préparer l'onglet Métiers.
+
+local diagMetiers
+
+-- le retour d'une fonction du jeu, nil compris : { n = nombre de valeurs, [1] = …, [2] = … }
+local function Rendu (ok, ...)
+	if not ok then return { erreur = tostring((...)) } end
+	local n = select("#", ...)
+	local rendu = { n = n }
+	for k = 1, math.min(n, 12) do
+		local v = select(k, ...)
+		if type(v) == "table" or type(v) == "function" then v = type(v) end
+		rendu[k] = v
+	end
+	return rendu
+end
+
+local function Essai (nom, ...)
+	local f = _G[nom]
+	if type(f) ~= "function" then return { absente = true } end
+	return Rendu(pcall(f, ...))
+end
+
+local FONCTIONS = { "GetNumSkillLines", "GetSkillLineInfo", "GetProfessions", "GetProfessionInfo", "GetTradeSkillLine",
+	"GetNumTradeSkills", "GetTradeSkillInfo", "GetTradeSkillItemLink", "GetTradeSkillRecipeLink", "GetTradeSkillNumReagents",
+	"GetTradeSkillReagentInfo", "GetTradeSkillReagentItemLink", "GetTradeSkillNumMade", "GetTradeSkillCooldown",
+	"ExpandTradeSkillSubClass", "GetTradeSkillSubClasses", "GetTradeSkillInvSlots", "SetTradeSkillSubClassFilter",
+	"GetCraftDisplaySkillLine", "GetCraftName", "GetNumCrafts", "GetCraftInfo", "GetCraftItemLink", "GetCraftRecipeLink",
+	"GetCraftNumReagents", "GetCraftReagentInfo", "GetCraftReagentItemLink", "GetCraftSkillLine", "ExpandCraftSkillLine",
+	"IsTradeSkillLinked", "GetSpellInfo", "GetNumSpellTabs" }
+
+local function LireCompetences (d)
+	d.competences = {}
+	local n = Essai("GetNumSkillLines")
+	d.nCompetences = n
+	for i = 1, tonumber(n[1]) or 0 do d.competences[i] = Essai("GetSkillLineInfo", i) end
+	d.professions = Essai("GetProfessions")
+end
+
+-- la fenêtre de métier ouverte : ses lignes (en-têtes compris), les liens et les composants des premières recettes
+local function LireFenetre (d, genre, evenement)
+	local f = { genre = genre, evenement = evenement, t = time(), lignes = {} }
+	if genre == "metier" then
+		f.ligne = Essai("GetTradeSkillLine")
+		f.n = Essai("GetNumTradeSkills")
+		f.lie = Essai("IsTradeSkillLinked")
+		f.sousClasses = Essai("GetTradeSkillSubClasses")
+		for i = 1, tonumber(f.n[1]) or 0 do
+			local l = { info = Essai("GetTradeSkillInfo", i) }
+			if #f.lignes < 400 then
+				l.objet = Essai("GetTradeSkillItemLink", i)[1]
+				l.recette = Essai("GetTradeSkillRecipeLink", i)[1]
+			end
+			if i <= 12 then
+				l.fabriques = Essai("GetTradeSkillNumMade", i)
+				l.nComposants = Essai("GetTradeSkillNumReagents", i)
+				l.composants = {}
+				for j = 1, tonumber(l.nComposants[1]) or 0 do
+					l.composants[j] = { info = Essai("GetTradeSkillReagentInfo", i, j), lien = Essai("GetTradeSkillReagentItemLink", i, j)[1] }
+				end
+			end
+			f.lignes[i] = l
+		end
+	else
+		f.ligne = Essai("GetCraftDisplaySkillLine")
+		f.nom = Essai("GetCraftName")
+		f.n = Essai("GetNumCrafts")
+		for i = 1, tonumber(f.n[1]) or 0 do
+			local l = { info = Essai("GetCraftInfo", i), objet = Essai("GetCraftItemLink", i)[1], recette = Essai("GetCraftRecipeLink", i)[1] }
+			if i <= 12 then
+				l.nComposants = Essai("GetCraftNumReagents", i)
+				l.composants = {}
+				for j = 1, tonumber(l.nComposants[1]) or 0 do
+					l.composants[j] = { info = Essai("GetCraftReagentInfo", i, j), lien = Essai("GetCraftReagentItemLink", i, j)[1] }
+				end
+			end
+			f.lignes[i] = l
+		end
+	end
+	if C_TradeSkillUI then
+		f.moderne = {}
+		for nom, v in pairs(C_TradeSkillUI) do if type(v) == "function" then f.moderne[#f.moderne + 1] = nom end end
+		table.sort(f.moderne)
+		local ok, ids = pcall(function () return C_TradeSkillUI.GetAllRecipeIDs() end)
+		f.moderneRecettes = ok and type(ids) == "table" and #ids or tostring(ids)
+	end
+	d.fenetres[#d.fenetres + 1] = f
+	local nom = f.ligne[1] or (f.nom and f.nom[1]) or "?"
+	Opus.Msg(("diagnostic des métiers : %s (%s, %s) : %s ligne(s) lue(s). Ouvre le métier suivant, puis /reload."):format(
+		tostring(nom), genre, evenement, tostring(f.n[1] or "?")))
+end
+
+local EVENEMENTS = { TRADE_SKILL_SHOW = "metier", TRADE_SKILL_UPDATE = "metier", TRADE_SKILL_LIST_UPDATE = "metier",
+	CRAFT_SHOW = "art", CRAFT_UPDATE = "art", TRADE_SKILL_CLOSE = false, CRAFT_CLOSE = false, SKILL_LINES_CHANGED = false,
+	TRADE_SKILL_DATA_SOURCE_CHANGED = "metier", NEW_RECIPE_LEARNED = false, LEARNED_SPELL_IN_TAB = false }
+
+Opus.Commande("diagmetiers", "diagmetiers", "ce que le jeu laisse lire des métiers : lance la commande, ouvre tes métiers un à un, puis /reload", function ()
+	local d = { t = time(), version = Opus.build or Opus.version, perso = UnitName("player"), interface = select(4, GetBuildInfo()),
+		api = {}, evenements = {}, refuses = {}, fenetres = {}, moderne = C_TradeSkillUI ~= nil, sorts = C_SpellBook ~= nil }
+	for _, nom in ipairs(FONCTIONS) do d.api[nom] = type(_G[nom]) == "function" end
+	LireCompetences(d)
+	Opus.db.diagMetiers = d
+	if not diagMetiers then
+		diagMetiers = CreateFrame("Frame")
+		diagMetiers:SetScript("OnEvent", function (_, evenement, ...)
+			local dd = Opus.db.diagMetiers
+			if not dd then return end
+			if #dd.evenements < 200 then dd.evenements[#dd.evenements + 1] = evenement .. " " .. tostring((...)) end
+			local genre = EVENEMENTS[evenement]
+			-- une lecture par ouverture : la première mise à jour qui suit l'ouverture, où la liste est complète
+			if evenement == "TRADE_SKILL_SHOW" or evenement == "CRAFT_SHOW" then
+				dd.attente = { genre = genre, evenement = evenement }
+				C_Timer.After(0.5, function ()
+					if dd.attente then local a = dd.attente dd.attente = nil LireFenetre(dd, a.genre, a.evenement .. " +0,5 s") end
+				end)
+			end
+		end)
+	end
+	for evenement in pairs(EVENEMENTS) do
+		if not pcall(diagMetiers.RegisterEvent, diagMetiers, evenement) then d.refuses[#d.refuses + 1] = evenement end
+	end
+	local n = 0
+	for _, c in ipairs(d.competences) do if c[1] then n = n + 1 end end
+	Opus.Msg(("diagnostic des métiers : %d ligne(s) de compétences lues. Ouvre maintenant chacun de tes métiers (enchantement compris), puis /reload."):format(n))
+end)
