@@ -132,6 +132,8 @@ local function MotifDe (fmt)
 end
 
 Opus.Ecoute("CHAT_MSG_SYSTEM", function (texte)
+	-- en combat de raid, le jeu masque le texte aux addons (secret) : on ne peut même pas le lire
+	if type(texte) ~= "string" or (issecretvalue and issecretvalue(texte)) then return end
 	local motif = MotifDe(ERR_GUILD_JOIN_S)
 	local nom = motif and texte:match(motif)
 	if not nom or not Opus.db then return end

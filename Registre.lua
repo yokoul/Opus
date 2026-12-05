@@ -462,7 +462,7 @@ Opus.Ecoute("TRADE_ACCEPT_UPDATE", function (moi)
 	echange = { dest = dest, objets = objets, or_ = GetPlayerTradeMoney and GetPlayerTradeMoney() or 0 }
 end)
 Opus.Ecoute("UI_INFO_MESSAGE", function (_, message)
-	if message ~= ERR_TRADE_COMPLETE or not echange then return end
+	if (issecretvalue and issecretvalue(message)) or message ~= ERR_TRADE_COMPLETE or not echange then return end
 	local e = echange
 	echange = nil
 	if not Opus.db or not IsInGuild() then return end

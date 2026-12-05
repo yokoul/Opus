@@ -22,6 +22,7 @@ Les retours du premier raid de guilde (Pic Rochenoire, 5 décembre).
 - **Où en est le partage** : le pied de l'onglet dit si tes métiers ont été annoncés à la guilde et à quelle heure, si l'annonce attend parce que tu es en instance ou en combat, et si ton bridge les envoie au site. Au survol d'un artisan, la date à laquelle ses niveaux ont été reçus.
 
 ### Corrections
+- Plus d'erreur Lua en combat quand un message système arrive : le jeu masque alors son texte aux addons, Opus le laisse passer sans le lire.
 - Le maj-clic sur un objet (recettes, contenu et journal de la banque) remet bien son lien dans la discussion.
 
 *First guild raid feedback. Loot: the panel opens in combat and stays open for the master looter; a row's state shows on its left edge (orange: your move; blue, gold, purple: objection, vote, Suicide King running; faded: done); the panel returns to the "Objets" tab when a corpse opens; buttons wrap, with a new "Banque" button; optional "loot everything" for the master looter, handing items out by trade. Site data (snapshot, lists, professions) now arrives on `/reload` with opus-bridge 0.6.0, after one game restart. Professions: the tab footer shows whether your professions were announced to the guild and sent to the site.*

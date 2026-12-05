@@ -119,7 +119,7 @@ Raid.Ecoute("TRADE_ACCEPT_UPDATE", function (moi)
 end)
 
 Raid.Ecoute("UI_INFO_MESSAGE", function (_, message)
-	if message ~= ERR_TRADE_COMPLETE or not echange then return end
+	if (issecretvalue and issecretvalue(message)) or message ~= ERR_TRADE_COMPLETE or not echange then return end
 	local e = echange
 	echange = nil
 	if not e.dest then return end
