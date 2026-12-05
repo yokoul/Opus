@@ -3,6 +3,11 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.35.2
+
+- **Le volet du butin s'ouvre en combat.** Un clic sur la languette l'ouvre à tout moment : en raid, le maître du butin est presque toujours en combat pendant qu'il attribue. Chez lui, le volet ne se referme plus tout seul à l'entrée en combat ; chez les autres, il se referme pour dégager l'écran, et se rouvre d'un clic.
+- *The loot panel now opens in combat. Clicking its tab opens it at any time; for the master looter it no longer closes when combat starts.*
+
 ## 0.35.1
 
 - **Métiers : les artisans hors ligne.** Avec le client opus-bridge (0.5.0 ou plus), l'addon reçoit du site le relevé de toute la guilde : les métiers et les recettes de chaque artisan, même déconnecté. La recherche « qui sait faire X » porte alors sur tout le monde, sans avoir à ouvrir chaque artisan. Le site a aussi sa page Métiers.

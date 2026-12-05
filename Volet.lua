@@ -1,7 +1,8 @@
 -- Volet.lua : le volet latéral du butin, en démonstration (données factices) pour essayer en jeu les polices, les
 -- textures et la taille avant de le brancher sur le butin. Au bord gauche de l'écran, une languette porte un signe
 -- (gemme pâle : rien ; gemme or : des objets circulent ; rubis : à toi d'agir) ; une banderole en sort quand une
--- décision attend, et le volet glisse par-dessus les cadres de raid. Il se ferme à l'entrée en combat.
+-- décision attend, et le volet glisse par-dessus les cadres de raid. Il se ferme à l'entrée en combat (sauf épinglé, ou
+-- chez le maître du butin), mais se rouvre à la main à tout moment, combat ou non.
 -- /opus volet : montrer ou cacher la démonstration ; /opus volet aide pour le reste.
 local _, Opus = ...
 
@@ -329,7 +330,8 @@ function Volet.Ouvrir (ouvrir)
 	end
 	if ouvrir ~= false then languette:Show() end
 	if ouvrir == nil then ouvrir = not volet:IsShown() or volet.sortant end
-	if ouvrir and InCombatLockdown() and not Reglages().epingle then Opus.Msg("le volet reste fermé en combat.") return end
+	-- (ouvert à la main, il s'ouvre même en combat : en raid, le maître du butin y est presque toujours, et attribue
+	-- pendant que les autres avancent ; le volet n'a aucun cadre sécurisé, rien ne l'interdit)
 	volet.sortant = not ouvrir or nil
 	if ouvrir then
 		-- ouvert exprès : une décision d'il y a dix minutes ne le referme pas aussitôt
@@ -617,7 +619,7 @@ local function CreerVolet ()
 	ep:SetScript("OnClick", function (self) Reglages().epingle = not Reglages().epingle or nil self:Poser() end)
 	ep:SetScript("OnEnter", function (self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:AddLine(Reglages().epingle and "Épinglé : le volet reste ouvert." or "Épingler : garder le volet ouvert, même en combat.")
+		GameTooltip:AddLine(Reglages().epingle and "Épinglé : le volet reste ouvert." or "Épingler : le volet ne se referme plus à l'entrée en combat.")
 		GameTooltip:Show()
 	end)
 	ep:SetScript("OnLeave", GameTooltip_Hide)
@@ -1740,9 +1742,13 @@ local function Montrer (oui)
 	PoserLanguette()
 end
 
--- le volet se ferme à l'entrée en combat, sauf s'il est épinglé ; la languette et la banderole restent
+-- le volet se ferme à l'entrée en combat pour dégager l'écran, sauf s'il est épinglé, ou chez le maître du butin (il
+-- est en train d'attribuer) ; la languette et la banderole restent, et un clic le rouvre
 Opus.Ecoute("PLAYER_REGEN_DISABLED", function ()
-	if volet and volet:IsShown() and not Reglages().epingle then Volet.Ouvrir(false) end
+	if not volet or not volet:IsShown() or Reglages().epingle then return end
+	local R = Opus.Raid
+	if R and R.EstMaitreButin and R.EstMaitreButin() then return end
+	Volet.Ouvrir(false)
 end)
 Opus.Ecoute("PLAYER_LOGIN", function ()
 	if OpusDB and OpusDB.volet and OpusDB.volet.demo then Montrer(true) end
