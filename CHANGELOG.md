@@ -3,6 +3,11 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.35.3
+
+- **Le volet s'ouvre sur les objets du corps.** Quand le maître du butin ouvre un corps, le volet revient à l'onglet « Objets », au lieu de rester sur l'onglet affiché la fois d'avant.
+- *The loot panel opens on the corpse's items: when the master looter opens a corpse, the panel switches back to the "Objets" tab.*
+
 ## 0.35.2
 
 - **Le volet du butin s'ouvre en combat.** Un clic sur la languette l'ouvre à tout moment : en raid, le maître du butin est presque toujours en combat pendant qu'il attribue. Chez lui, le volet ne se referme plus tout seul à l'entrée en combat ; chez les autres, il se referme pour dégager l'écran, et se rouvre d'un clic.

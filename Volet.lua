@@ -1165,6 +1165,11 @@ Raid.MontrerButin = function ()
 	if #ObjetsML() == 0 then Opus.Msg("aucun objet relevé : ouvre le corps du boss en maître du butin.") return end
 	Volet.Creer()
 	languette:Show()
+	-- un corps vient de s'ouvrir : c'est son butin qu'on veut voir, pas l'onglet resté ouvert la fois d'avant
+	if volet.onglet ~= 1 then
+		volet.onglet = 1
+		if volet.Remplir then volet:Remplir() end
+	end
 	if not volet:IsShown() or volet.sortant then
 		ouvertParCorps = true
 		Volet.Ouvrir(true)
