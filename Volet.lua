@@ -54,6 +54,7 @@ local function Texte (parent, police, couleur, couche)
 	return t
 end
 
+local BLEU_TOUR = { 0.36, 0.58, 0.96 }     -- le liseré d'un tour qui tourne (délai, vote, Suicide King)
 local function Aplat (parent, couleur, alpha, couche)
 	local t = parent:CreateTexture(nil, couche or "ARTWORK")
 	t:SetTexture(BLANC8) t:SetVertexColor(couleur[1], couleur[2], couleur[3], alpha or 1)
@@ -1570,7 +1571,15 @@ function Volet.RemplirDirect (r)
 		end
 		f.nom:SetPoint("TOPRIGHT", -marge, -8)
 		f.sous:SetPoint("TOPRIGHT", -marge, -27)
-		f.lisere:SetShown(e.p == 0)
+		-- l'état se lit au bord gauche, sans déplier : ce qui t'attend colle au bord avec un liseré braise ; un tour qui
+		-- tourne est en retrait avec un liseré bleu ; ce qui est fini est plus en retrait encore, sans liseré, et pâli
+		local retrait = e.p == 0 and 0 or e.p <= 2 and 10 or 20
+		f.retrait = retrait
+		f:SetWidth(INTERIEUR - retrait)
+		f.lisere:SetShown(e.p <= 2)
+		local teinte = e.p == 0 and C.braise or BLEU_TOUR
+		f.lisere:SetVertexColor(teinte[1], teinte[2], teinte[3], 1)
+		f.lisere:SetWidth(e.p == 0 and 4 or 3)
 		f.fond:SetShown(f.cle == deplie)
 		f:SetAlpha(e.p == 3 and 0.6 or 1)
 		-- dépliée : l'explication en clair, et les mêmes actions que la banderole
@@ -1608,7 +1617,7 @@ function Volet.RemplirDirect (r)
 						w = f.secs[isec]
 					end
 					w:Poser(bt.texte)
-					if x > 10 and x + w:GetWidth() > INTERIEUR - 8 then x, rangs = 10, rangs + 1 end
+					if x > 10 and x + w:GetWidth() > INTERIEUR - 8 - retrait then x, rangs = 10, rangs + 1 end
 					w:SetScript("OnClick", bt.clic) w:ClearAllPoints() w:SetPoint("TOPLEFT", x, -h - 8 - rangs * 34) w:Show()
 					x = x + w:GetWidth() + 14
 				end
@@ -1630,7 +1639,7 @@ function Volet.RemplirDirect (r)
 		end
 		f:SetHeight(h)
 		if y + h > place then caches = caches + 1
-		else f:ClearAllPoints() f:SetPoint("TOPLEFT", 0, -y) f:Show() y = y + h end
+		else f:ClearAllPoints() f:SetPoint("TOPLEFT", f.retrait or 0, -y) f:Show() y = y + h end
 	end
 	r.plus:SetShown(caches > 0)
 	r.plus:SetText(caches > 0 and ("et " .. caches .. " de plus, plus anciens") or "")

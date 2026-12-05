@@ -3,7 +3,11 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
-## En cours (0.35.4-2)
+## En cours (0.35.4-5)
+
+- **Volet : l'état d'une ligne se lit au bord gauche.** Ce qui t'attend colle au bord avec un liseré orange ; un tour qui tourne (objections, vote, Suicide King) est en retrait avec un liseré bleu ; ce qui est fini est plus en retrait encore, pâli. Plus besoin de déplier une ligne pour savoir où elle en est.
+- `/opus raid essai corps` : seul et hors groupe, trois objets posés dans le volet du maître du butin, pour l'essayer sans monter un groupe.
+- Le maj-clic sur un objet (recettes, contenu et journal de la banque) remet bien son lien dans la discussion.
 
 - **Les données du site arrivent au `/reload`.** Jusqu'ici, l'instantané, les listes et les métiers apportés par le bridge n'étaient relus qu'à une vraie reconnexion : un `/reload` gardait ceux de la connexion d'avant. Avec le client opus-bridge 0.6.0, un `/reload` suffit (après un premier redémarrage du jeu, le temps qu'il découvre le dossier OpusBridgeData créé par le client).
 - *Site data now arrives on `/reload` (with opus-bridge 0.6.0 and one game restart): snapshots, lists and professions no longer need a full relog.*
