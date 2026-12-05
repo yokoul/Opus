@@ -75,6 +75,13 @@ local function Construire (cadre)
 	cadre.annonces:SetPoint("TOPLEFT", X_CONTROLE, y)
 	Ligne(40)
 
+	Libelle("Objets du corps", "Tout ramasser : le maître du butin prend tout à l'ouverture du corps et remet par échange, sans revenir au corps.")
+	cadre.ramasser = Opus.Menu(cadre, 160, { { false, "Laissés sur le corps" }, { true, "Tout ramasser" } },
+		function () return Raid.db.reglages.ramasser and true or false end,
+		function (v) Raid.db.reglages.ramasser = v or nil end)
+	cadre.ramasser:SetPoint("TOPLEFT", X_CONTROLE, y)
+	Ligne(40)
+
 	Section("Raids : la soirée")
 	Libelle("Part de la guilde dans le raid", "Pour ouvrir une soirée de guilde (chef et officiers).")
 	cadre.seuil = Opus.Menu(cadre, 160, SEUILS,

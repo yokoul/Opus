@@ -394,6 +394,23 @@ local function DonnerSlot (slot, dest)
 	end
 	return false
 end
+-- « Tout ramasser » (réglage du maître du butin, coupé par défaut) : à l'ouverture d'un corps, il se donne lui-même
+-- tous les objets relevés. Le jeu ne laisse donner un objet que fenêtre du corps ouverte : sans ce réglage, il faut
+-- revenir au corps après le délai d'objection. Ramassés, les objets restent dans le butin de la soirée (à annoncer, ou
+-- en cours de tour) et se remettent par échange. Sacs pleins, l'objet reste sur le corps, comme avant.
+function Raid.ToutRamasser ()
+	if not (Raid.db and Raid.db.reglages.ramasser) or not corpsOuvert then return end
+	local moi, n, refus = Raid.MonNom(), 0, 0
+	for _, o in ipairs(objets) do
+		local slot = o.corps and SlotDe(o)
+		if slot then
+			o.ramasse = GetTime()
+			if DonnerSlot(slot, moi) then n = n + 1 else o.ramasse = nil refus = refus + 1 end
+		end
+	end
+	if refus > 0 then Msg(refus .. " objet(s) que le jeu ne te laisse pas prendre depuis ce corps (sous le seuil de butin ?) : ils y restent.") end
+end
+
 -- appliquées aux objets du corps ouvert ; rend ceux qui restent à traiter à la main
 local function AppliquerRegles (releves)
 	if #Regles() == 0 then return releves end
@@ -563,6 +580,7 @@ Raid.Ecoute("LOOT_OPENED", function ()
 	local ids = {}
 	for _, o in ipairs(releves) do ids[#ids + 1] = o.id end
 	Raid.PrioriserObjets(ids)
+	Raid.ToutRamasser()
 end)
 
 -- un objet quitte le corps : donné (remise notée), ou ramassé à la main par le maître du butin (il suit par échange)
@@ -587,8 +605,13 @@ Raid.Ecoute("LOOT_SLOT_CLEARED", function (slot)
 				if a.attributaire == moi and not a.remis and Raid.Remettre then Raid.Remettre(a, moi, "ramasse") end
 			end
 			o.slot, o.corps = nil, nil
-			-- pas encore annoncé : donné par le menu du jeu, ou ramassé ; il n'a plus rien à faire dans la liste
-			if not o.attribution then o.parti = true end
+			-- ramassé par « Tout ramasser » : il est dans les sacs du maître du butin et reste dans le butin de la soirée,
+			-- comme un objet ajouté depuis les sacs (plus de corps : la remise se fera par échange)
+			local ramasse = o.ramasse and GetTime() - o.ramasse < 10
+			o.ramasse = nil
+			if ramasse then o.source = nil
+			-- pas encore annoncé : donné par le menu du jeu, ou ramassé à la main ; il n'a plus rien à faire dans la liste
+			elseif not o.attribution then o.parti = true end
 		end
 	end
 	for k = #objets, 1, -1 do if objets[k].parti then table.remove(objets, k) end end

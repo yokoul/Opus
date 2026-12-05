@@ -107,6 +107,34 @@ if SANS_SOURCE then
 	print(echecs == 0 and "TOUT PASSE" or (echecs .. " ÉCHEC(S)"))
 	return
 end
+if RAMASSER then
+	-- « Tout ramasser » : à l'ouverture du corps, le maître du butin prend tout ; les objets restent au butin de la soirée
+	Raid.db.reglages = Raid.db.reglages or {}
+	Raid.db.reglages.ramasser = true
+	corps = { 100, 300 }
+	Ev("LOOT_OPENED")
+	Verifie("les deux objets partent chez le maître du butin (" .. #dons .. " dons)", #dons == 2 and dons[1].a == "Illustre Inconnu" and dons[2].a == "Illustre Inconnu")
+	Ev("LOOT_SLOT_CLEARED", 1) Ev("LOOT_SLOT_CLEARED", 2)
+	local lignes = Raid.ObjetsDuCorps()
+	Verifie("ramassés, ils restent dans le butin de la soirée, à annoncer (" .. #lignes .. " lignes)", #lignes == 2 and not lignes[1].attribution and not lignes[1].corps and not lignes[1].slot)
+	Ev("LOOT_CLOSED")
+	local a = Raid.Lancer(lignes[1]) lignes[1].attribution = a
+	Avancer(181)
+	Raid.RafraichirButin()
+	Verifie("annoncé depuis les sacs, attribué à Seliane, sans don depuis un corps", a.etat == "attribue" and a.attributaire == "Seliane Dor" and #dons == 2)
+	Verifie("pas encore remis : il part par échange", not a.remis)
+	-- le corps, vide, se rouvre : rien de neuf
+	corps = {}
+	GetNumLootItems = function () return 0 end
+	Ev("LOOT_OPENED") Raid.RafraichirButin()
+	local libres = 0
+	for _, o in ipairs(Raid.ObjetsDuCorps()) do if not o.attribution then libres = libres + 1 end end
+	Verifie("corps rouvert vide : une seule ligne attend encore son annonce", libres == 1 and #dons == 2)
+	-- sans le réglage, un objet ramassé à la main avant l'annonce quitte la liste (comportement d'avant, gardé)
+	Raid.db.reglages.ramasser = nil
+	print(echecs == 0 and "TOUT PASSE" or (echecs .. " ÉCHEC(S)"))
+	return
+end
 corps = { 100, 100, 300 }
 Ev("LOOT_OPENED")
 local objets = Raid.ObjetsDuCorps()
