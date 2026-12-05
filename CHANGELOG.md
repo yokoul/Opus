@@ -3,6 +3,11 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## En cours (0.35.0-1)
+
+- **Métiers : les artisans hors ligne.** Avec le client opus-bridge (0.5.0 ou plus), l'addon reçoit du site le relevé de toute la guilde : les métiers et les recettes de chaque artisan, même déconnecté. La recherche « qui sait faire X » porte alors sur tout le monde, sans avoir à ouvrir chaque artisan. Le site a aussi sa page Métiers.
+- *Professions: offline crafters. With the opus-bridge client (0.5.0+), the addon receives the whole guild's professions and recipes from the site, so "who can craft X" covers everyone.*
+
 ## 0.35.0
 
 - **Nouvel onglet « Métiers ».** Les métiers de tes personnages et leur niveau sont lus à la connexion ; les recettes d'un métier sont lues en silence quand tu ouvres sa fenêtre.

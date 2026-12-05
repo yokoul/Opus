@@ -8,7 +8,8 @@
 -- ligne : l'identifiant du métier dans le jeu (171 alchimie, 333 enchantement…). objet : l'objet fabriqué, false pour un
 -- enchantement. composants : « objet:quantité,objet:quantité ».
 -- Partage (seconde moitié du fichier) : chacun annonce à la guilde les métiers de son personnage (« T »), et envoie les
--- recettes d'un métier à qui les demande (« t »). Les personnages des autres sont gardés dans la même table, marqués
+-- recettes d'un métier à qui les demande (« t ») ; le client opus-bridge envoie le tout au site, qui rend le relevé de
+-- toute la guilde (LireFlux), artisans hors ligne compris. Les personnages des autres sont gardés dans la même table, marqués
 -- « distant » ; leurs recettes arrivent sans nom ni composants (le nom vient du catalogue OpusDB.recettes, du jeu, ou
 -- de l'objet fabriqué).
 local _, Opus = ...
@@ -391,10 +392,60 @@ Opus.recepteurs.t = function (enregistrements, champs, expediteur)
 	if Opus.Rafraichir then Opus.Rafraichir() end
 end
 
+-- Le relevé du site, apporté par le client opus-bridge (OpusBridgeFeed.metiers) : tous les artisans de la guilde, hors
+-- ligne compris, avec leurs recettes. persos = { [nom] = { c = classe, v = date du relevé, m = { ["ligne"] = { n =
+-- niveau, x = max, p = principal, k = nombre de recettes, lu = date de lecture, r = "id.objet id.objet" (base 36) } } } }
+-- Il complète ce qu'on a reçu en jeu : le plus récent l'emporte, métier par métier ; nos personnages ne sont pas touchés.
+local function LireFlux ()
+	local flux = type(OpusBridgeFeed) == "table" and OpusBridgeFeed.metiers
+	local persos = type(flux) == "table" and flux.persos
+	if type(persos) ~= "table" then return end
+	local base = Base()
+	for nom, p in pairs(persos) do
+		local f = base[nom]
+		if type(p) == "table" and type(p.m) == "table" and not (f and not f.distant) then
+			local v = tonumber(p.v) or 0
+			local plusRecent = not f or v > (f.recu or 0)
+			f = f or { distant = true, metiers = {} }
+			if plusRecent then f.classe, f.recu = (p.c ~= "" and p.c) or f.classe, v end
+			local vus = {}
+			for l, x in pairs(p.m) do
+				local ligne = tonumber(l)
+				if ligne and type(x) == "table" then
+					vus[ligne] = true
+					local m = f.metiers[ligne]
+					if not m or plusRecent then
+						m = m or {}
+						m.nom, m.niveau, m.max, m.principal = Opus.NomMetier(ligne), tonumber(x.n) or 0, tonumber(x.x) or 0, x.p == true
+						m.n = m.recettes and m.n or tonumber(x.k) or 0
+						f.metiers[ligne] = m
+					end
+					local lu = tonumber(x.lu)
+					if lu and (m.recettesLu or 0) < lu then
+						local recettes = {}
+						for i, o in (type(x.r) == "string" and x.r or ""):gmatch("(%w+)%.(%w+)") do
+							local id, objet = tonumber(i, 36), tonumber(o, 36)
+							if id and id > 0 then recettes[#recettes + 1] = { id, false, objet and objet > 0 and objet or false } end
+						end
+						m.recettes, m.recettesLu, m.n = recettes, lu, #recettes
+						if not m.lu or m.lu < lu then m.lu = lu end
+					end
+				end
+			end
+			if plusRecent then
+				for ligne in pairs(f.metiers) do if not vus[ligne] then f.metiers[ligne] = nil end end
+			end
+			base[nom] = f
+		end
+	end
+	if Opus.Rafraichir then Opus.Rafraichir() end
+end
+
 local annonceFaite = false
 Opus.Ecoute("PLAYER_ENTERING_WORLD", function ()
 	if annonceFaite then return end
 	annonceFaite = true
+	LireFlux()
 	C_Timer.After(50, Publier)
 end)
 

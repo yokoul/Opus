@@ -7,7 +7,11 @@ local enLigne = { ["Moi Meme"] = true, ["Autre Joueur"] = true }
 local function Client (nom)
 	local o = { db = { recettes = {} }, Msg = function () end, Normal = tostring, Gris = tostring, envoyes = {}, recepteurs = {},
 		FS = ";", RS = "~", MAX_MSG = 250, ecoutes = {}, cmds = {} }
-	o.Ecoute = function (e, f) o.ecoutes[e] = o.ecoutes[e] or f end
+	-- plusieurs abonnés par événement, appelés dans l'ordre
+	o.Ecoute = function (e, f)
+		local avant = o.ecoutes[e]
+		o.ecoutes[e] = avant and function (...) avant(...) f(...) end or f
+	end
 	o.Commande = function (mot, _, _, f) o.cmds[mot] = f end
 	o.MonNom = function () return nom end
 	o.Envoyer = function (m) o.envoyes[#o.envoyes + 1] = m end
@@ -151,3 +155,38 @@ Dire(#Opus.envoyes == 0, "partage coupé : rien n'est envoyé")
 enLigne["Moi Meme"] = false
 Autre.db.metiers["Moi Meme"].metiers[165].lu = os.time() + 99
 Dire(Autre.DemanderRecettes("Moi Meme", 165) == "absent", "artisan hors ligne : pas de demande")
+
+-- le relevé du site, écrit par le client opus-bridge : un artisan hors ligne et ses recettes, un personnage à nous
+-- (laissé tel quel), et un artisan déjà connu en jeu dont le site a une lecture plus récente
+enLigne["Hors Ligne"] = false
+enLigne["Moi Meme"] = true
+OpusBridgeFeed = { metiers = { persos = {
+	["Hors Ligne"] = { c = "MAGE", v = 500, m = { ["333"] = { n = 300, x = 300, p = true, k = 2, lu = 400, r = "ahz.0 a.5zzu" }, ["197"] = { n = 12, x = 75, p = true, k = 0 } } },
+	["Autre Joueur"] = { c = "MAGE", v = 1, m = { ["171"] = { n = 1, x = 75, p = true, k = 0 } } },
+	["Moi Meme"] = { c = "HUNTER", v = 9e9, m = { ["165"] = { n = 5, x = 75, p = true, k = 1, lu = 9e9, r = "1.1" } } },
+} } }
+local Trois = Client("Autre Joueur")
+assert(loadfile(addon .. "/Metiers.lua"))(nil, Trois)
+Trois.db.metiers = { ["Moi Meme"] = { distant = true, classe = "HUNTER", recu = 100, metiers = { [165] = { nom = "Travail du cuir", niveau = 180, max = 225, principal = true, lu = 50, n = 1, recettesLu = 50, recettes = { { 10, false, 279978 } } } } } }
+Trois.ecoutes.PLAYER_ENTERING_WORLD()
+local hl, _, hlDistant = Trois.MetiersDe("Hors Ligne")
+Dire(hlDistant and #hl == 2 and hl[1].nom == "Couture" and hl[2].nom == "Enchantement" and hl[2].niveau == 300 and hl[2].aJour and #hl[2].recettes == 2,
+	"flux du site : un artisan hors ligne arrive avec ses métiers et ses recettes")
+local ench = {}
+for _, r in ipairs(hl[2].recettes) do ench[#ench + 1] = r[1] .. "=" .. tostring(r[3]) end
+table.sort(ench)
+Dire(table.concat(ench, " ") == "10=279930 13607=false", "ses recettes sont décodées (enchantement sans objet) : " .. table.concat(ench, " "))
+Dire(Trois.DemanderRecettes("Hors Ligne", 333) == nil, "rien à lui demander : les recettes du site sont à jour")
+local mm = Trois.MetiersDe("Moi Meme")
+Dire(mm[1].niveau == 5 and #mm[1].recettes == 1 and mm[1].recettes[1][1] == 1 and mm[1].aJour, "un artisan connu en jeu : le relevé plus récent du site l'emporte")
+Dire(#Trois.MetiersDe("Autre Joueur") == 0 or not select(3, Trois.MetiersDe("Autre Joueur")), "le flux ne remplace pas un personnage de ce compte")
+-- le flux relu plus tard, plus ancien que ce qu'on a reçu en jeu entre-temps : il ne défait rien
+Trois.db.metiers["Hors Ligne"].recu = 9e9
+Trois.db.metiers["Hors Ligne"].metiers[333].niveau = 301
+OpusBridgeFeed.metiers.persos["Hors Ligne"].m["197"] = nil
+local Quatre = Client("Autre Joueur")
+assert(loadfile(addon .. "/Metiers.lua"))(nil, Quatre)
+Quatre.db.metiers = Trois.db.metiers
+Quatre.ecoutes.PLAYER_ENTERING_WORLD()
+hl = Quatre.MetiersDe("Hors Ligne")
+Dire(#hl == 2 and hl[2].niveau == 301, "un flux plus ancien que les annonces reçues en jeu ne défait rien")
