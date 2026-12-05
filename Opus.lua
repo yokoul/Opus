@@ -2,7 +2,7 @@
 local ADDON, Opus = ...
 _G.Opus = Opus
 Opus.version = "0.34.1"
-Opus.build = "0.34.1-1"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.build = "0.34.1-2"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
