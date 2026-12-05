@@ -3,10 +3,10 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
-## En cours (0.34.1-4)
+## En cours (0.34.1-5)
 
 - **Nouvel onglet « Métiers ».** Les métiers de tes personnages et leur niveau sont lus à la connexion ; les recettes d'un métier sont lues en silence quand tu ouvres sa fenêtre.
-- **Les artisans de la guilde.** Chaque addon annonce à la guilde les métiers de son personnage ; le menu de l'onglet montre, métier par métier, qui le pratique et à quel niveau, en ligne d'abord. Ouvrir un artisan lui demande ses recettes, qui arrivent en quelques secondes. Clic droit : lui chuchoter.
+- **Les artisans de la guilde.** Chaque addon annonce à la guilde les métiers de son personnage. La vue d'ensemble est un tableau : qui a quel niveau dans quel métier. Les icônes du bandeau ouvrent un métier : ses artisans, en ligne d'abord ; ouvrir un artisan lui demande ses recettes, qui arrivent en quelques secondes. Clic droit : lui chuchoter.
 - **« Qui sait faire X »** : la recherche de l'onglet cherche dans toutes les recettes connues, les tiennes et celles reçues de la guilde.
 - **Partage réglable** : Réglages > Mes métiers, ou `/opus metiers partage non`, pour garder ses métiers pour soi.
 - **La grille des grades** quitte la barre d'onglets : elle est maintenant une vue des Réglages (Réglages > Grades).

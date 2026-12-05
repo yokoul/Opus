@@ -149,7 +149,7 @@ for _, p in ipairs(Opus.PagesPourEssai and Opus.PagesPourEssai() or { "guilde", 
 		Essayer("onglet " .. p, Opus.Afficher, p) Avancer(2)
 		Cliquer("onglet " .. p)
 		if p == "metiers" and Opus.VoirMetiers then
-			for _, essai in ipairs { { 171 }, { 164 }, { 333 }, { "miens", "huile" }, { 171, "introuvable" }, { "miens" } } do
+			for _, essai in ipairs { { 171 }, { 164 }, { 333 }, { "tous", "huile" }, { 171, "introuvable" }, { "tous" } } do
 				Essayer("métiers, vue " .. tostring(essai[1]) .. " " .. (essai[2] or ""), Opus.VoirMetiers, essai[1], essai[2]) Avancer(1)
 				Cliquer("métiers, vue " .. tostring(essai[1]))
 			end
