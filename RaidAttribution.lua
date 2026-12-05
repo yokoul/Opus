@@ -605,6 +605,17 @@ function Raid.OublierAttributions ()
 	return true
 end
 
+-- Un essai fait seul ne suit pas dans un groupe : sans cela, ses faux objets restaient « à remettre » dans la soirée
+-- d'après, et l'échange automatique tentait de les poser.
+Raid.Ecoute("GROUP_JOINED", function ()
+	local s = Raid.db and Raid.db.soiree
+	if #Raid.attributions == 0 or (s and s.guilde) then return end
+	if Raid.OublierAttributions() then
+		if Raid.ViderButin then Raid.ViderButin() end
+		if Raid.RafraichirButin then Raid.RafraichirButin() end
+	end
+end)
+
 -- À la déconnexion (et à chaque rechargement), les attributions de la soirée sont gardées telles quelles, avec l'heure
 -- de fin de chaque tour en cours ; elles reprennent au retour.
 local FINS = { delai = function (a) FinDelai(a) end, vote = function (a) FinVote(a) end, sk = function (a) Raid.FinSK(a) end }
