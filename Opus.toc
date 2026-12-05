@@ -5,6 +5,7 @@
 ## Version: 0.35.4
 ## IconTexture: Interface\AddOns\Opus\Media\Icone
 ## SavedVariables: OpusDB, OpusBridgeFeed
+## OptionalDeps: OpusBridgeData
 ## AddonCompartmentFunc: Opus_Compartiment
 ## AddonCompartmentFuncOnEnter: Opus_CompartimentSurvol
 ## AddonCompartmentFuncOnLeave: Opus_CompartimentSortie

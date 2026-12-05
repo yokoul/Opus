@@ -3,7 +3,10 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
-## En cours (0.35.4-1)
+## En cours (0.35.4-2)
+
+- **Les données du site arrivent au `/reload`.** Jusqu'ici, l'instantané, les listes et les métiers apportés par le bridge n'étaient relus qu'à une vraie reconnexion : un `/reload` gardait ceux de la connexion d'avant. Avec le client opus-bridge 0.6.0, un `/reload` suffit (après un premier redémarrage du jeu, le temps qu'il découvre le dossier OpusBridgeData créé par le client).
+- *Site data now arrives on `/reload` (with opus-bridge 0.6.0 and one game restart): snapshots, lists and professions no longer need a full relog.*
 
 - **« Tout ramasser » pour le maître du butin** (Réglages > Butin > Objets du corps, coupé par défaut). À l'ouverture d'un corps, il prend tous les objets relevés dans ses sacs ; ils restent dans le butin de la soirée, s'annoncent et s'attribuent comme avant, et se remettent par échange. Il n'a plus à revenir au corps après le délai d'objection. Il lui faut de la place dans les sacs ; un objet ramassé ne s'échange que pendant un temps limité.
 - *"Loot everything" for the master looter (off by default): on opening a corpse, tracked items go to the master looter's bags and are handed out by trade, so there is no need to walk back to the corpse.*

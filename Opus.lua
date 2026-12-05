@@ -2,7 +2,7 @@
 local ADDON, Opus = ...
 _G.Opus = Opus
 Opus.version = "0.35.4"
-Opus.build = "0.35.4-1"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.build = "0.35.4-2"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
@@ -275,6 +275,13 @@ Opus.Ecoute("ADDON_ACTION_FORBIDDEN", function (...) Bloque("interdite", ...) en
 
 Opus.Ecoute("ADDON_LOADED", function (nom)
 	if nom ~= ADDON then return end
+	-- Le flux du site. Le client opus-bridge le dépose à deux endroits : dans nos données sauvegardées (OpusBridgeFeed),
+	-- que le jeu réécrit depuis sa mémoire à chaque /reload, donc figées à la dernière vraie connexion ; et, depuis le
+	-- client 0.6.0, dans l'addon compagnon OpusBridgeData, un fichier que le jeu relit à chaque /reload sans jamais
+	-- l'écrire. On prend le plus récent des deux : tout le reste de l'addon lit OpusBridgeFeed.
+	if type(OpusBridgeData) == "table" and (tonumber(OpusBridgeData.recu) or 0) > (type(OpusBridgeFeed) == "table" and tonumber(OpusBridgeFeed.recu) or 0) then
+		OpusBridgeFeed = OpusBridgeData
+	end
 	OpusDB = OpusDB or {}
 	Defauts(OpusDB, DEFAUTS)
 	Opus.db = OpusDB
