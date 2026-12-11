@@ -65,4 +65,24 @@ l = Opus.db.temoins.donjons
 Verifier(#l == n0 + 2 and l[#l].n == 5912 and l[#l].b == "", "un rare hors de vue : relevé sans nom")
 commandes.donjons()
 Verifier(dits[#dits - 1]:find("PNJ 5912", 1, true), "la commande montre un rare sans nom par son PNJ")
+-- les phrases secrètes : les mêmes empreintes que le site (src/hautsfaits/phrases.ts), cherchées dans le canal de
+-- guilde, au milieu d'un message, sans garder le chat ; une fois par membre et par phrase
+Verifier(Opus.EmpreintePhrase("Les carottes sont cuites !") == "4:844774656:3915893832", "l'empreinte du site (4 mots)")
+Verifier(Opus.EmpreintePhrase("ornitorinc") == "1:2576701357:1449293789", "l'empreinte du site (1 mot)")
+Verifier(Opus.EmpreintePhrase("Œuf À LA Crème, déjà") == "5:3266817155:4010052665", "l'empreinte du site (accents)")
+ecoutes.CHAT_MSG_GUILD("les carottes sont cuites", "Jin Toxic-Soulseeker")
+Verifier(Opus.db.temoins.phrases == nil, "sans empreinte cherchée : rien")
+OpusBridgeFeed = { hautsfaits = { mots = { "4:844774656:3915893832", "1:2576701357:1449293789" } } }
+
+Opus.TrouverMembre = function (n) n = n:match("^[^-]+") return guilde[n] and { nom = n } or nil end
+guilde["Jin"] = true
+ecoutes.CHAT_MSG_GUILD("Bon ben LES CAROTTES, sont cuites... on wipe", "Jin-Soulseeker")
+ecoutes.CHAT_MSG_GUILD("les carottes sont cuites", "Jin-Soulseeker")
+ecoutes.CHAT_MSG_GUILD("un Ornitorinc !", "Inconnu-Soulseeker")
+ecoutes.CHAT_MSG_GUILD("les carottes sont crues", "Kick Lolz")
+local ph = Opus.db.temoins.phrases
+Verifier(ph and #ph == 1 and ph[1].h == "4:844774656:3915893832" and ph[1].q == "Jin" and ph[1].t, "une phrase reconnue, une fois, d'un membre de la guilde")
+for _, k in ipairs(ph or {}) do for c, v in pairs(k) do Verifier(c == "h" or c == "q" or c == "t", "rien d'autre que l'empreinte, le membre et l'heure") end end
+ecoutes.CHAT_MSG_GUILD("ornitorinc", "Kick Lolz")
+Verifier(#Opus.db.temoins.phrases == 2 and Opus.db.temoins.phrases[2].q == "Kick Lolz", "un mot seul")
 print(echecs == 0 and "temoins : tout est bon" or ("temoins : " .. echecs .. " échec(s)"))

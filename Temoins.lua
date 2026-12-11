@@ -5,7 +5,9 @@
 -- groupe suffit : le site ne compte qu'une fois un boss relevé par plusieurs addons.
 -- Les boss rares ou optionnels (qui ne lancent pas toujours de rencontre) sont reconnus à leur mort, par leur numéro
 -- de PNJ (liste tirée du journal ForeverDungeonJournal) : relevés de la même façon, avec n = le PNJ au lieu de e.
--- Rien n'est gardé du chat ni d'autre chose : seulement ces boss.
+-- Les phrases secrètes du canal de guilde : le site donne des empreintes de phrases (jamais les phrases), l'addon les
+-- cherche dans chaque message de la guilde et ne note que « tel membre a écrit l'empreinte X » (OpusDB.temoins.phrases).
+-- Rien n'est gardé du chat ni d'autre chose : seulement ces boss et ces empreintes.
 local _, Opus = ...
 
 local MAX = 1500                 -- relevés gardés, au plus
@@ -105,6 +107,92 @@ end
 -- Forever donne la mort d'une créature à part (UNIT_DIED) ; PARTY_KILL quand c'est le groupe qui l'a tuée
 Opus.Ecoute("UNIT_DIED", function (guid) Mort(guid) end)
 Opus.Ecoute("PARTY_KILL", function (_, guid) Mort(guid) end)
+
+-- ---------------------------------------------------------------- Phrases secrètes
+
+-- le même nettoyage que le site (src/hautsfaits/phrases.ts) : minuscules sans accents, des mots séparés d'une espace
+local ACCENTS = {
+	{"à","a"},{"â","a"},{"ä","a"},{"á","a"},{"ã","a"},{"å","a"},{"À","a"},{"Â","a"},{"Ä","a"},{"Á","a"},
+	{"é","e"},{"è","e"},{"ê","e"},{"ë","e"},{"É","e"},{"È","e"},{"Ê","e"},{"Ë","e"},
+	{"î","i"},{"ï","i"},{"í","i"},{"ì","i"},{"Î","i"},{"Ï","i"},
+	{"ô","o"},{"ö","o"},{"ó","o"},{"ò","o"},{"õ","o"},{"Ô","o"},{"Ö","o"},
+	{"ù","u"},{"û","u"},{"ü","u"},{"ú","u"},{"Ù","u"},{"Û","u"},{"Ü","u"},
+	{"ç","c"},{"Ç","c"},{"ñ","n"},{"Ñ","n"},{"ÿ","y"},
+	{"œ","oe"},{"Œ","oe"},{"æ","ae"},{"Æ","ae"},{"ß","ss"},
+}
+local function Normaliser (texte)
+	local s = texte
+	for _, a in ipairs(ACCENTS) do s = s:gsub(a[1], a[2]) end
+	s = s:lower():gsub("[^a-z0-9]+", " ")
+	return (s:gsub("^ +", ""):gsub(" +$", ""))
+end
+
+-- l'empreinte de mots déjà nettoyés : « <nombre de mots>:<h1>:<h2> », le même calcul que le site
+local function Empreinte (mots, n)
+	local h1, h2, s = 5381, 7, "opus:" .. mots
+	for i = 1, #s do
+		local o = s:byte(i)
+		h1 = (h1 * 33 + o) % 4294967296
+		h2 = (h2 * 131 + o) % 4294967296
+	end
+	return n .. ":" .. tostring(h1) .. ":" .. tostring(h2)
+end
+Opus.EmpreintePhrase = function (texte)
+	local n = Normaliser(texte)
+	local mots = 0
+	for _ in n:gmatch("%S+") do mots = mots + 1 end
+	return Empreinte(n, mots)
+end
+
+-- les empreintes cherchées (le flux du bridge), et leurs longueurs en mots ; relues quand le flux change
+local cherchees, longueurs, vu
+local function Cherchees ()
+	local f = type(OpusBridgeFeed) == "table" and type(OpusBridgeFeed.hautsfaits) == "table" and OpusBridgeFeed.hautsfaits.mots or nil
+	if f ~= vu or not cherchees then
+		vu, cherchees, longueurs = f, {}, {}
+		local l = {}
+		for _, h in ipairs(type(f) == "table" and f or {}) do
+			local n = type(h) == "string" and tonumber(h:match("^(%d+):"))
+			if n and n >= 1 and n <= 6 then cherchees[h] = true l[n] = true end
+		end
+		for n in pairs(l) do longueurs[#longueurs + 1] = n end
+	end
+	return cherchees, longueurs
+end
+
+local function Phrases ()
+	local db = Opus.db
+	if not db then return nil end
+	db.temoins = type(db.temoins) == "table" and db.temoins or {}
+	db.temoins.phrases = type(db.temoins.phrases) == "table" and db.temoins.phrases or {}
+	return db.temoins.phrases
+end
+
+Opus.Ecoute("CHAT_MSG_GUILD", function (texte, auteur)
+	texte, auteur = Propre(texte), Propre(auteur)
+	if type(texte) ~= "string" or type(auteur) ~= "string" then return end
+	local h, l = Cherchees()
+	if #l == 0 then return end
+	local m = Opus.TrouverMembre(auteur)
+	if not m then return end
+	local mots = {}
+	for w in Normaliser(texte):gmatch("%S+") do mots[#mots + 1] = w end
+	for _, n in ipairs(l) do
+		for i = 1, #mots - n + 1 do
+			local e = Empreinte(table.concat(mots, " ", i, i + n - 1), n)
+			if h[e] then
+				local liste = Phrases()
+				if not liste then return end
+				local deja = false
+				for _, k in ipairs(liste) do if k.h == e and k.q == m.nom then deja = true break end end
+				if not deja then
+					liste[#liste + 1] = { h = e, q = m.nom, t = time() }
+					while #liste > 300 do table.remove(liste, 1) end
+				end
+			end
+		end
+	end
+end)
 
 -- ce qui a été relevé, pour vérifier en jeu
 Opus.Commande("donjons", "donjons", "les boss de donjon relevés pour les hauts faits de la guilde", function ()
