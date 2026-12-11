@@ -3,6 +3,19 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.37.0
+
+Les hauts faits de la guilde.
+
+### Hauts faits
+- **Un nouvel onglet « Hauts faits »** (ou `/opus hf`) : la barre de tes points de guilde ; à gauche, les catégories et leur compte (Métiers se déplie en un sous-menu par métier) ; à droite, les hauts faits de la catégorie choisie, en couleur avec leur date s'ils sont à toi, grisés sinon. La bulle dit qui les a.
+- **Ils suivent ton compte** : un haut fait appartient au joueur, et tous ses persos le portent. Sur la fiche d'un membre (Guilde), une ligne montre ses hauts faits et ses points.
+- **Une notification** quand un nouveau haut fait t'arrive (pas la première fois : ce que tu avais déjà est retenu sans bruit).
+- **Créés et accordés par les officiers sur le site** (opus-guild.eu, Hauts faits), certains **secrets** jusqu'à ce qu'on les obtienne. **Les métiers s'accordent tout seuls** : 150, 225 et 300 dans chaque métier, dès qu'un de tes persos (reroll compris) y arrive.
+- Ils arrivent en jeu par le client **opus-bridge 0.7.0** (mise à jour automatique) ; sans lui, tu les trouves sur le site.
+
+*Guild achievements. New "Hauts faits" tab (or `/opus hf`): your guild points bar, categories on the left (professions unfold per profession), the chosen category's achievements on the right, coloured with their date when earned. They belong to the player, so all your characters carry them; a member's sheet shows them too. A notification tells you when a new one arrives. Officers create and award them on the site, some are secret until earned; profession tiers (150, 225, 300) are awarded automatically when any of your characters reaches them. They come through opus-bridge 0.7.0.*
+
 ## 0.36.0
 
 Les retours du premier raid de guilde (Pic Rochenoire, 5 décembre).

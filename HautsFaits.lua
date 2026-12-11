@@ -20,7 +20,7 @@ local function Lire ()
 		local id = tonumber(h.id)
 		if id and type(h.titre) == "string" then
 			local hf = { id = id, titre = h.titre, desc = type(h.desc) == "string" and h.desc or "", icone = ICONES .. (h.icone or "inv_misc_questionmark"),
-				points = tonumber(h.points) or 0, cat = type(h.cat) == "string" and h.cat or "", secret = h.secret == true, porteurs = {} }
+				points = tonumber(h.points) or 0, cat = type(h.cat) == "string" and h.cat or "", sous = type(h.sous) == "string" and h.sous or nil, secret = h.secret == true, porteurs = {} }
 			catalogue[#catalogue + 1] = hf
 			parId[id] = hf
 		end

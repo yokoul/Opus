@@ -16,7 +16,8 @@ Mock.__index = function (t, k)
 	if k == "SetShown" then return function (self, v) if v then self:Show() else self:Hide() end end end
 	if k == "SetScript" or k == "HookScript" then return function (self, n, f) self.scripts[n] = f end end
 	if k == "GetScript" then return function (self, n) return self.scripts[n] end end
-	if k == "SetText" then return function (self, v) self.texte = v end end
+	-- comme le jeu : SetText n'accepte qu'un texte, un nombre ou rien
+	if k == "SetText" then return function (self, v) assert(v == nil or type(v) == "string" or type(v) == "number", "bad argument #1 to 'SetText'") self.texte = v end end
 	if k == "GetText" then return function (self) return self.texte or "" end end
 	if k == "IsEnabled" then return function () return true end end
 	if k == "IsMouseOver" or k:match("^Is") then return function () return false end end
@@ -100,7 +101,8 @@ end
 -- un flux du site avec des hauts faits (le joueur du banc en a un), pour que l'onglet et la fiche les dessinent
 OpusBridgeFeed = { recu = os.time(), hautsfaits = {
 	catalogue = { { id = 1, titre = "Tombeur de Kathris", desc = "Kathris vaincue.", icone = "inv_misc_head_dragon_01", points = 10, cat = "Raids", secret = false },
-		{ id = 2, titre = "Haut fait secret", desc = "", icone = "inv_misc_questionmark", points = 50, cat = "Tours de force", secret = true } },
+		{ id = 2, titre = "Haut fait secret", desc = "", icone = "inv_misc_questionmark", points = 50, cat = "Tours de force", secret = true },
+		{ id = 3, titre = "Compagnon en couture", desc = "150 en Couture.", icone = "trade_tailoring", points = 5, cat = "Métiers", sous = "Couture", secret = false } },
 	joueurs = { { persos = { UnitName and UnitName("player") or "Moi" }, obtenus = { { id = 1, le = os.time() } } } },
 } }
 local fichiers = {}
