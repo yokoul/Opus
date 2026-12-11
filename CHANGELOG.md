@@ -3,6 +3,14 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.37.3
+
+### Hauts faits
+- **Les boss rares et optionnels comptent aussi** : l'addon les reconnaît à leur mort dans un donjon à cinq, même quand le jeu ne lance pas de rencontre (le dragon féerique déviant, Mineur Johnson, Panzor l'Invincible…). Le site en tire des **hauts faits secrets**, un par boss.
+- Pour chaque donjon, le site accorde aussi tout seul le haut fait du **dernier boss** et celui de **tous les boss**.
+
+*Rare and optional bosses count too: the addon spots their death in a five-player dungeon, even without an encounter. The site turns them into secret achievements, one per boss. Each dungeon also has an achievement for its last boss and one for all its bosses.*
+
 ## 0.37.2
 
 ### Hauts faits

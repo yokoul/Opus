@@ -3,6 +3,8 @@
 -- dans le groupe (personne d'autre). Le client opus-bridge envoie ces relevés au site (OpusDB.temoins), qui en tire les
 -- sorties de chaque joueur et accorde les hauts faits des officiers (« 25 sorties aux Mortemines »). Un seul témoin par
 -- groupe suffit : le site ne compte qu'une fois un boss relevé par plusieurs addons.
+-- Les boss rares ou optionnels (qui ne lancent pas toujours de rencontre) sont reconnus à leur mort, par leur numéro
+-- de PNJ (liste tirée du journal ForeverDungeonJournal) : relevés de la même façon, avec n = le PNJ au lieu de e.
 -- Rien n'est gardé du chat ni d'autre chose : seulement ces boss.
 local _, Opus = ...
 
@@ -45,9 +47,11 @@ local function Elaguer (liste)
 	return garde
 end
 
-Opus.Ecoute("ENCOUNTER_END", function (rencontre, boss, _, _, reussi)
-	rencontre, boss, reussi = Propre(rencontre), Propre(boss), Propre(reussi)
-	if reussi ~= 1 or not tonumber(rencontre) then return end
+-- les boss rares ou optionnels des donjons, par numéro de PNJ
+local RARES = { [12902]=true, [269104]=true, [269111]=true, [250034]=true, [269151]=true, [247412]=true, [16059]=true, [8923]=true, [8929]=true, [247032]=true, [16097]=true, [11467]=true, [14506]=true, [6228]=true, [262716]=true, [9219]=true, [9218]=true, [9217]=true, [16080]=true, [10376]=true, [10584]=true, [9596]=true, [10263]=true, [9718]=true, [12237]=true, [7356]=true, [7354]=true, [4425]=true, [4842]=true, [6490]=true, [6488]=true, [6489]=true, [14516]=true, [16118]=true, [3872]=true, [261993]=true, [10393]=true, [10558]=true, [11058]=true, [11032]=true, [11143]=true, [11120]=true, [16101]=true, [10809]=true, [11121]=true, [8443]=true, [3586]=true, [264177]=true, [264172]=true, [260468]=true, [1720]=true, [10509]=true, [16042]=true, [5912]=true, [10082]=true, [10080]=true, [10081]=true }
+
+-- noter un boss tombé (champ : "e" pour une rencontre, "n" pour un PNJ), dans un donjon à cinq seulement
+local function Noter (champ, id, boss)
 	local nom, genre, _, _, _, _, _, instance = GetInstanceInfo()
 	nom, genre, instance = Propre(nom), Propre(genre), Propre(instance)
 	if genre ~= "party" or not tonumber(instance) then return end
@@ -55,24 +59,65 @@ Opus.Ecoute("ENCOUNTER_END", function (rencontre, boss, _, _, reussi)
 	if not liste then return end
 	local g = Presents()
 	if #g == 0 then return end
-	-- (un même boss signalé deux fois de suite par le jeu : une seule fois)
-	local dernier = liste[#liste]
-	if dernier and dernier.e == rencontre and dernier.i == instance and time() - (dernier.t or 0) < 300 then return end
-	liste[#liste + 1] = { i = tonumber(instance), d = tostring(nom or ""), e = tonumber(rencontre), b = tostring(boss or ""), t = time(), g = g }
+	-- (un même boss signalé deux fois par le jeu : une seule fois)
+	for i = #liste, math.max(1, #liste - 9), -1 do
+		local k = liste[i]
+		if k[champ] == id and k.i == tonumber(instance) and time() - (k.t or 0) < 300 then return end
+	end
+	local k = { i = tonumber(instance), d = tostring(nom or ""), b = tostring(boss or ""), t = time(), g = g }
+	k[champ] = id
+	liste[#liste + 1] = k
 	Opus.db.temoins.donjons = Elaguer(liste)
+end
+
+Opus.Ecoute("ENCOUNTER_END", function (rencontre, boss, _, _, reussi)
+	rencontre, boss, reussi = Propre(rencontre), Propre(boss), Propre(reussi)
+	if reussi ~= 1 or not tonumber(rencontre) then return end
+	Noter("e", tonumber(rencontre), boss)
 end)
+
+-- le PNJ d'un GUID de créature (« Creature-0-…-<pnj>-<apparition> »)
+local function Pnj (guid)
+	guid = Propre(guid)
+	if type(guid) ~= "string" then return nil end
+	local genre, _, _, _, _, pnj = strsplit("-", guid)
+	if genre ~= "Creature" and genre ~= "Vehicle" then return nil end
+	return tonumber(pnj)
+end
+
+-- son nom, si on le voit encore (cible, focalisation, survol, barres de vie)
+local function NomDe (guid)
+	local function Voir (u)
+		if UnitExists(u) and Propre(UnitGUID(u)) == guid then return Propre(UnitName(u)) end
+	end
+	local n = Voir("target") or Voir("focus") or Voir("mouseover")
+	for i = 1, 40 do
+		if n then break end
+		n = Voir("nameplate" .. i)
+	end
+	return n
+end
+
+local function Mort (guid)
+	local pnj = Pnj(guid)
+	if pnj and RARES[pnj] then Noter("n", pnj, NomDe(guid)) end
+end
+-- Forever donne la mort d'une créature à part (UNIT_DIED) ; PARTY_KILL quand c'est le groupe qui l'a tuée
+Opus.Ecoute("UNIT_DIED", function (guid) Mort(guid) end)
+Opus.Ecoute("PARTY_KILL", function (_, guid) Mort(guid) end)
 
 -- ce qui a été relevé, pour vérifier en jeu
 Opus.Commande("donjons", "donjons", "les boss de donjon relevés pour les hauts faits de la guilde", function ()
 	local liste = Releves() or {}
 	if #liste == 0 then
-		Opus.Msg("aucun boss de donjon relevé pour l'instant : ils le sont dans un donjon à cinq, à chaque boss tué.")
+		Opus.Msg("aucun boss de donjon relevé pour l'instant : ils le sont dans un donjon à cinq, à chaque boss tué (rares compris).")
 		return
 	end
 	Opus.Msg(("%d boss de donjon relevé(s) ; les derniers :"):format(#liste))
 	for i = math.max(1, #liste - 4), #liste do
 		local k = liste[i]
-		DEFAULT_CHAT_FRAME:AddMessage(("  %s · %s, %s (%s)"):format(date("%d/%m %H:%M", k.t), k.d ~= "" and k.d or ("instance " .. k.i), k.b, table.concat(k.g, ", ")))
+		local qui = k.b ~= "" and k.b or ("PNJ " .. tostring(k.n or k.e))
+		DEFAULT_CHAT_FRAME:AddMessage(("  %s · %s, %s (%s)"):format(date("%d/%m %H:%M", k.t), k.d ~= "" and k.d or ("instance " .. k.i), qui, table.concat(k.g, ", ")))
 	end
 	Opus.Msg("le client opus-bridge les envoie au site, qui compte les sorties de chacun.")
 end)

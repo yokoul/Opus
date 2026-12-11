@@ -1,8 +1,8 @@
 -- Opus.lua : socle de l'addon (base de données, liste de guilde, commandes)
 local ADDON, Opus = ...
 _G.Opus = Opus
-Opus.version = "0.37.2"
-Opus.build = "0.37.2"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
+Opus.version = "0.37.3"
+Opus.build = "0.37.3"   -- la version du code en cours de route, entre deux sorties (/opus raid diag)
 
 local DEFAUTS = {
 	dureeEssai = { Apprenti = 14, Aspirant = 14 },
