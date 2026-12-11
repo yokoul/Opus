@@ -194,6 +194,60 @@ Opus.Ecoute("CHAT_MSG_GUILD", function (texte, auteur)
 	end
 end)
 
+-- ---------------------------------------------------------------- Noms des objets
+
+-- Le site (tables de That's My BIS) n'a les objets des raids qu'en anglais ; le jeu, lui, les connaît dans la langue du
+-- client. L'addon demande au jeu le nom des objets des raids ouverts (le flux du bridge en donne la liste) et le note
+-- (OpusDB.temoins.noms), pour que le site les montre en français à qui le veut.
+local function NomObjet (id)
+	local n
+	if C_Item and C_Item.GetItemNameByID then n = Propre(C_Item.GetItemNameByID(id)) end
+	if not n and GetItemInfo then n = Propre((GetItemInfo(id))) end
+	return type(n) == "string" and n ~= "" and n or nil
+end
+
+local attendus, prevu = {}, false
+local function RelireNoms ()
+	prevu = false
+	local f = type(OpusBridgeFeed) == "table" and type(OpusBridgeFeed.raids) == "table" and OpusBridgeFeed.raids.objets or nil
+	local db = Opus.db
+	if type(f) ~= "table" or not db or not GetLocale then return end
+	db.temoins = type(db.temoins) == "table" and db.temoins or {}
+	local l = GetLocale()
+	local avant = type(db.temoins.noms) == "table" and db.temoins.noms.l == l and db.temoins.noms.o or {}
+	local connus, change = {}, false
+	for _, e in ipairs(avant) do if type(e) == "table" and e.i and e.n then connus[e.i] = e.n end end
+	for _, id in ipairs(f) do
+		id = tonumber(id)
+		if id then
+			local n = NomObjet(id)
+			if n then
+				if connus[id] ~= n then connus[id] = n change = true end
+				attendus[id] = nil
+			elseif not connus[id] then
+				attendus[id] = true
+				if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+			end
+		end
+	end
+	if not change and type(db.temoins.noms) == "table" and db.temoins.noms.l == l then return end
+	local o = {}
+	for i, n in pairs(connus) do o[#o + 1] = { i = i, n = n } end
+	table.sort(o, function (a, b) return a.i < b.i end)
+	db.temoins.noms = { l = l, o = o }
+end
+local function Prevoir (delai)
+	if prevu or not C_Timer then return end
+	prevu = true
+	C_Timer.After(delai, RelireNoms)
+end
+Opus.Ecoute("PLAYER_ENTERING_WORLD", function () Prevoir(30) end)
+-- un nom arrivé du serveur : on relit, une fois que les réponses du lot sont arrivées
+Opus.Ecoute("GET_ITEM_INFO_RECEIVED", function (id)
+	if attendus[tonumber(Propre(id)) or 0] then Prevoir(3) end
+end)
+Opus.RelireNomsObjets = RelireNoms
+
 -- ce qui a été relevé, pour vérifier en jeu
 Opus.Commande("donjons", "donjons", "les boss de donjon relevés pour les hauts faits de la guilde", function ()
 	local liste = Releves() or {}

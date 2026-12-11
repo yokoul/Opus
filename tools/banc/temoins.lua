@@ -85,4 +85,19 @@ Verifier(ph and #ph == 1 and ph[1].h == "4:844774656:3915893832" and ph[1].q == 
 for _, k in ipairs(ph or {}) do for c, v in pairs(k) do Verifier(c == "h" or c == "q" or c == "t", "rien d'autre que l'empreinte, le membre et l'heure") end end
 ecoutes.CHAT_MSG_GUILD("ornitorinc", "Kick Lolz")
 Verifier(#Opus.db.temoins.phrases == 2 and Opus.db.temoins.phrases[2].q == "Kick Lolz", "un mot seul")
+-- les noms des objets : demandés au jeu pour les objets des raids du flux, gardés avec la langue du client
+local noms = { [17067] = "Grimoire de la pierre angulaire antique" }
+GetLocale = function () return "frFR" end
+C_Item = { GetItemNameByID = function (id) return noms[id] end, RequestLoadItemDataByID = function () end }
+OpusBridgeFeed.raids = { objets = { 17067, 278607 } }
+Opus.RelireNomsObjets()
+local nm = Opus.db.temoins.noms
+Verifier(nm and nm.l == "frFR" and #nm.o == 1 and nm.o[1].i == 17067 and nm.o[1].n == noms[17067], "un nom connu du jeu est noté")
+noms[278607] = "Épaulettes aurorales"
+Opus.RelireNomsObjets()
+nm = Opus.db.temoins.noms
+Verifier(#nm.o == 2 and nm.o[2].i == 278607, "un nom arrivé plus tard s'ajoute")
+local avant = Opus.db.temoins.noms
+Opus.RelireNomsObjets()
+Verifier(Opus.db.temoins.noms == avant, "rien de neuf : rien ne change (le bridge n'envoie rien)")
 print(echecs == 0 and "temoins : tout est bon" or ("temoins : " .. echecs .. " échec(s)"))

@@ -8,9 +8,13 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 ### Hauts faits
 - **Les boss rares et optionnels comptent aussi** : l'addon les reconnaît à leur mort dans un donjon à cinq, même quand le jeu ne lance pas de rencontre (le dragon féerique déviant, Mineur Johnson, Panzor l'Invincible…). Le site en tire des **hauts faits secrets**, un par boss.
 - Pour chaque donjon, le site accorde aussi tout seul le haut fait du **dernier boss** et celui de **tous les boss**.
+### Raids
+- **Les objets en français sur le site** : l'addon de ceux qui ont le bridge demande au jeu le nom des objets des raids ouverts, dans la langue du client, et le site les montre en français ou en anglais au choix de chacun (« Noms des objets » au-dessus de la liste de souhaits).
+
+### Hauts faits (suite)
 - **Des phrases secrètes** : certains hauts faits secrets s'obtiennent en écrivant une phrase précise dans le canal de guilde. Pour ça, l'addon de ceux qui ont le bridge reçoit du site des **empreintes** de phrases (pas les phrases elles-mêmes) et les compare à chaque message de la guilde. Quand une empreinte correspond, il note seulement le membre qui l'a écrite et l'heure. **Rien d'autre n'est gardé ni envoyé : ni le message, ni le reste du chat.** Les murmures, les groupes et les autres canaux ne sont pas regardés.
 
-*Rare and optional bosses count too: the addon spots their death in a five-player dungeon, even without an encounter. The site turns them into secret achievements, one per boss. Each dungeon also has an achievement for its last boss and one for all its bosses. Secret phrases: some secret achievements are earned by writing a given phrase in guild chat. The addon only gets fingerprints of the phrases from the site, compares them with guild messages, and notes only who wrote a match and when: nothing else from the chat is kept or sent. Whispers, groups and other channels are not looked at.*
+*Rare and optional bosses count too: the addon spots their death in a five-player dungeon, even without an encounter. The site turns them into secret achievements, one per boss. Each dungeon also has an achievement for its last boss and one for all its bosses. Secret phrases: some secret achievements are earned by writing a given phrase in guild chat. The addon only gets fingerprints of the phrases from the site, compares them with guild messages, and notes only who wrote a match and when: nothing else from the chat is kept or sent. Whispers, groups and other channels are not looked at. Item names in French: the addon asks the game for the names of open raids' items, in the client's language, so the site can show them in French or English.*
 
 ## 0.37.2
 
