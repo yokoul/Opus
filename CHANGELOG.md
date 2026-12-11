@@ -3,6 +3,14 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.37.1
+
+### Hauts faits
+- **Plus besoin du bridge pour les voir en jeu** : les addons qui ont opus-bridge partagent les hauts faits à la guilde, comme la banque. À la connexion, l'addon demande ce qui lui manque à un membre en ligne. Ce qui passe ainsi est la version publique : **les secrets y restent masqués pour tout le monde**, même pour qui les a obtenus (avec le bridge, ou sur le site, tu vois les tiens).
+- **Les niveaux par classe** (15, 30, 45, 55 et 60) et les **nouvelles catégories** créées sur le site par les officiers apparaissent dans l'onglet, avec un sous-menu par classe.
+
+*Guild achievements no longer need opus-bridge to show in game: addons that have it share them with the guild, and you catch up from an online member when you log in. Only the public version travels: secret achievements stay hidden for everyone. Class level achievements and new categories created on the site show in the tab.*
+
 ## 0.37.0
 
 Les hauts faits de la guilde.
