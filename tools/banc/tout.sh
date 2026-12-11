@@ -4,7 +4,7 @@
 # soiree : la soirée partagée (ouvrir, fermer, refus).
 ici=$(cd "$(dirname "$0")" && pwd)
 addon=$(cd "$ici/../.." && pwd)
-for b in tours corps rouvert sacs ramasser volet2 soiree guildes partage suivi noms sk metiers hautsfaits; do
+for b in tours corps rouvert sacs ramasser volet2 soiree guildes partage suivi noms sk metiers hautsfaits temoins; do
 	n=$(lua "$ici/$b.lua" "$addon" 2>&1 | grep -c "ÉCHEC\|attempt\|traceback")
 	echo "$b : $n souci(s)"
 done

@@ -3,6 +3,15 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.37.2
+
+### Hauts faits
+- **Les donjons comptent** : à chaque boss tué dans un donjon à cinq, l'addon note le donjon, le boss et les membres de la guilde présents dans le groupe (personne d'autre, et rien d'autre). Le client opus-bridge l'envoie au site, qui compte les sorties de chacun et accorde les hauts faits que les officiers y attachent (« 25 sorties aux Mortemines », secrets ou non). Un seul membre du groupe avec l'addon et le bridge suffit pour tout le groupe.
+- `/opus donjons` montre les derniers boss relevés.
+- **Relance le jeu** après la mise à jour : un `/reload` ne suffit pas (un fichier ajouté).
+
+*Dungeons count: each boss killed in a five-player dungeon is noted with the guild members in the group (no one else, nothing else). opus-bridge sends it to the site, which counts everyone's runs and awards the achievements officers attach to them. One member of the group with the addon and the bridge is enough. `/opus donjons` shows the latest bosses. Restart the game after updating.*
+
 ## 0.37.1
 
 ### Hauts faits
