@@ -189,6 +189,11 @@ local function Fiche (cadre)
 		if j then
 			infos[#infos + 1] = Opus.Normal("Discord : ") .. Opus.Blanc(j.pseudo) .. (main and (Opus.Gris(" · son main ") .. ETOILE) or Opus.Gris(" · reroll"))
 		end
+		-- ses hauts faits de guilde (HautsFaits.lua, ceux de son joueur) : les icônes des plus récents, le total
+		local hf, points = Opus.HautsFaitsDe(m.nom)
+		if #hf > 0 then
+			infos[#infos + 1] = Opus.Normal("Hauts faits : ") .. Opus.IconesHautsFaits(hf, 12) .. "  " .. Opus.Blanc(points) .. Opus.Gris(" points · " .. #hf .. " sur " .. #Opus.HautsFaits())
+		end
 		if m.note ~= "" then infos[#infos + 1] = Opus.Normal("Note du jeu : ") .. m.note end
 		if m.noteOff ~= "" then infos[#infos + 1] = Opus.Normal("Note d'officier du jeu : ") .. m.noteOff end
 	end

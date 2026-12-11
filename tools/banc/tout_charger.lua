@@ -97,6 +97,12 @@ local function Essayer (quoi, f, ...)
 	if not ok then erreurs[#erreurs + 1] = quoi .. " : " .. tostring(err):gsub("\n.*", "", 1) .. "\n      " .. (tostring(err):match("\n%s*([^\n]*Opus/[^\n]*)") or "") end
 	return ok
 end
+-- un flux du site avec des hauts faits (le joueur du banc en a un), pour que l'onglet et la fiche les dessinent
+OpusBridgeFeed = { recu = os.time(), hautsfaits = {
+	catalogue = { { id = 1, titre = "Tombeur de Kathris", desc = "Kathris vaincue.", icone = "inv_misc_head_dragon_01", points = 10, cat = "Raids", secret = false },
+		{ id = 2, titre = "Haut fait secret", desc = "", icone = "inv_misc_questionmark", points = 50, cat = "Tours de force", secret = true } },
+	joueurs = { { persos = { UnitName and UnitName("player") or "Moi" }, obtenus = { { id = 1, le = os.time() } } } },
+} }
 local fichiers = {}
 for ligne in io.lines(dossier .. "/Opus.toc") do if ligne:match("%.lua%s*$") then fichiers[#fichiers + 1] = ligne:gsub("%s+$", "") end end
 for _, f in ipairs(fichiers) do
@@ -142,7 +148,7 @@ if Opus.db then
 end
 -- chaque onglet de la fenêtre, ses vues, ses boutons
 Slash("")
-Slash("metiers") Slash("metiers partage non") Slash("metiers partage oui")
+Slash("hf") Slash("metiers") Slash("metiers partage non") Slash("metiers partage oui")
 Slash("raid essai corps")
 for _, p in ipairs(Opus.PagesPourEssai and Opus.PagesPourEssai() or { "guilde", "groupe", "raids", "banque", "metiers", "essais", "reglages" }) do
 	if Opus.Afficher then
