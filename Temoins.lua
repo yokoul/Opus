@@ -181,6 +181,8 @@ Opus.Ecoute("CHAT_MSG_GUILD", function (texte, auteur)
 		for i = 1, #mots - n + 1 do
 			local e = Empreinte(table.concat(mots, " ", i, i + n - 1), n)
 			if h[e] then
+				-- c'est moi qui l'écris : le haut fait aussitôt, en attente du site (HautsFaits.lua)
+				if Opus.PhraseEcrite and m.nom == Opus.MonNom() then Opus.PhraseEcrite(e) end
 				local liste = Phrases()
 				if not liste then return end
 				local deja = false

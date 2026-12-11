@@ -85,6 +85,15 @@ Verifier(ph and #ph == 1 and ph[1].h == "4:844774656:3915893832" and ph[1].q == 
 for _, k in ipairs(ph or {}) do for c, v in pairs(k) do Verifier(c == "h" or c == "q" or c == "t", "rien d'autre que l'empreinte, le membre et l'heure") end end
 ecoutes.CHAT_MSG_GUILD("ornitorinc", "Kick Lolz")
 Verifier(#Opus.db.temoins.phrases == 2 and Opus.db.temoins.phrases[2].q == "Kick Lolz", "un mot seul")
+-- c'est moi qui écris une phrase : HautsFaits.lua est prévenu (le haut fait en attente du site), pas pour un autre
+local ecrites = {}
+Opus.PhraseEcrite = function (e) ecrites[#ecrites + 1] = e end
+local monNom = Opus.MonNom
+Opus.MonNom = function () return "Jin" end
+ecoutes.CHAT_MSG_GUILD("ornitorinc", "Kick Lolz")
+ecoutes.CHAT_MSG_GUILD("les carottes sont cuites !", "Jin-Soulseeker")
+Verifier(#ecrites == 1 and ecrites[1] == "4:844774656:3915893832", "ma phrase : le haut fait prévenu, une fois, pas pour un autre")
+Opus.MonNom, Opus.PhraseEcrite = monNom, nil
 -- les noms des objets : demandés au jeu pour les objets des raids du flux, gardés avec la langue du client
 local noms = { [17067] = "Grimoire de la pierre angulaire antique" }
 GetLocale = function () return "frFR" end

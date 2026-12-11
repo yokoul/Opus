@@ -49,6 +49,27 @@ Verifier(#notes == 1 and notes[1]:find("murloc", 1, true), "un nouveau : une not
 OpusBridgeFeed = { recu = 2 }
 Verifier(#Opus.HautsFaits() == 0 and #(Opus.HautsFaitsDe("Illustre")) == 0, "sans bloc : vide")
 
+-- une phrase secrète que j'écris : le haut fait tout de suite, en attente du site, jusqu'à ce que le site l'accorde
+time = time or os.time
+Feed({ { id = 1, le = 1796000000 } })
+OpusBridgeFeed.hautsfaits.motsHf = { { h = "4:1:2", id = 2 } }
+local n0 = #notes
+Opus.PhraseEcrite("9:9:9")
+Verifier(#notes == n0 and next(Opus.HautsFaitsEnAttente()) == nil, "une empreinte sans haut fait : rien")
+Opus.PhraseEcrite("4:1:2")
+Verifier(#notes == n0 + 1 and notes[#notes]:find("en attente du site", 1, true), "la phrase écrite : une notification, en attente du site")
+Verifier(Opus.HautsFaitsEnAttente()[2] and Opus.db.hautsFaitsVus[2], "en attente, et déjà annoncé")
+Opus.PhraseEcrite("4:1:2")
+Verifier(#notes == n0 + 1, "écrite une seconde fois : pas de seconde notification")
+Verifier(#(Opus.HautsFaitsDe("Reroll")) == 1, "les obtenus du site ne bougent pas (l'attente est à part)")
+Feed({ { id = 1, le = 1796000000 }, { id = 2, le = 1796100000 } })
+Verifier(next(Opus.HautsFaitsEnAttente()) == nil and Opus.db.hautsFaitsAttente[2] == nil, "accordé par le site : l'attente disparaît")
+Opus.PhraseEcrite("4:1:2")
+Verifier(#notes == n0 + 1, "déjà obtenu : rien")
+Feed({ { id = 1, le = 1796000000 } })
+Opus.db.hautsFaitsAttente = { [2] = time() - 8 * 86400 }
+Verifier(next(Opus.HautsFaitsEnAttente()) == nil and Opus.db.hautsFaitsAttente[2] == nil, "au bout d'une semaine sans le site : oubliée")
+
 -- le relais entre addons : A a le bridge (et un secret dévoilé, avec une note), B n'a rien
 GetGuildInfo = function () return "Opus" end
 IsInGuild = function () return true end

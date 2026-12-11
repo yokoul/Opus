@@ -72,7 +72,12 @@ local function Rafraichir (cadre)
 	local liste, points = Opus.HautsFaitsDe(Opus.MonNom())
 	local obtenus, max, total = {}, 0, #Opus.HautsFaits()
 	for _, o in ipairs(liste) do obtenus[o.hf.id] = o end
-	for _, hf in ipairs(Opus.HautsFaits()) do max = max + hf.points end
+	-- une phrase secrète que je viens d'écrire : montrée obtenue, en attente du site (ni comptée ni dans les points)
+	local attente = Opus.HautsFaitsEnAttente and Opus.HautsFaitsEnAttente() or {}
+	for _, hf in ipairs(Opus.HautsFaits()) do
+		max = max + hf.points
+		if attente[hf.id] and not obtenus[hf.id] then obtenus[hf.id] = { hf = hf, le = attente[hf.id], attente = true } end
+	end
 
 	-- la barre des points
 	cadre.barre:SetMinMaxValues(0, math.max(max, 1))
@@ -129,7 +134,7 @@ local function Rafraichir (cadre)
 			c.desc:SetText(hf.desc ~= "" and (o and hf.desc or Opus.Gris(hf.desc)) or Opus.Gris(hf.secret and "Il se dévoile à qui l'obtient." or ""))
 			c.points:SetText(o and Opus.Normal(hf.points) or Opus.Gris(hf.points))
 			c.coche:SetShown(o ~= nil)
-			c.etat:SetText(o and Opus.Vert(o.le and date("%d/%m/%y", o.le) or "")
+			c.etat:SetText(o and (o.attente and Opus.Normal("en attente du site") or Opus.Vert(o.le and date("%d/%m/%y", o.le) or ""))
 				or Opus.Gris(#hf.porteurs == 0 and "personne encore" or (#hf.porteurs .. " joueur" .. (#hf.porteurs > 1 and "s" or ""))))
 		end
 	end

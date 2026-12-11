@@ -112,6 +112,58 @@ function Opus.IconesHautsFaits (obtenus, max)
 	return table.concat(t, " ")
 end
 
+-- Les phrases secrètes : qui écrit une phrase dans le canal de guilde voit aussitôt son haut fait, « en attente du site ».
+-- Le flux dit à quel haut fait mène chaque empreinte (motsHf : rien de la phrase) ; le site reste seul à l'accorder,
+-- quand un bridge lui a envoyé la phrase relevée. OpusDB.hautsFaitsAttente : { [id] = date } ; retiré dès que le site l'a
+-- accordé, ou au bout d'une semaine.
+local ATTENTE_MAX = 7 * 86400
+
+local function DejaObtenu (id)
+	for _, o in ipairs((Opus.HautsFaitsDe(Opus.MonNom()))) do
+		if o.hf.id == id then return true end
+	end
+	return false
+end
+
+-- les hauts faits en attente du site, pour moi : { [id] = date }
+function Opus.HautsFaitsEnAttente ()
+	local a = Opus.db and type(Opus.db.hautsFaitsAttente) == "table" and Opus.db.hautsFaitsAttente or nil
+	if not a then return {} end
+	Lire()
+	local out = {}
+	for k, t in pairs(a) do
+		local id = tonumber(k)
+		if not id or not parId[id] or DejaObtenu(id) or time() - (tonumber(t) or 0) > ATTENTE_MAX then
+			a[k] = nil
+		else
+			out[id] = tonumber(t)
+		end
+	end
+	return out
+end
+
+-- Temoins.lua : je viens d'écrire en guilde une phrase dont l'empreinte est e
+function Opus.PhraseEcrite (e)
+	local bloc = Local()
+	local liens = type(bloc) == "table" and type(bloc.motsHf) == "table" and bloc.motsHf or {}
+	local id
+	for _, x in ipairs(liens) do
+		if type(x) == "table" and x.h == e then id = tonumber(x.id) break end
+	end
+	Lire()
+	local hf = id and parId[id]
+	if not hf or not Opus.db or Opus.HautsFaitsEnAttente()[id] or DejaObtenu(id) then return end
+	Opus.db.hautsFaitsAttente = type(Opus.db.hautsFaitsAttente) == "table" and Opus.db.hautsFaitsAttente or {}
+	Opus.db.hautsFaitsAttente[id] = time()
+	-- déjà annoncé : pas une seconde notification quand le site l'aura accordé
+	if type(Opus.db.hautsFaitsVus) == "table" then Opus.db.hautsFaitsVus[id] = true end
+	if Opus.Notification then
+		Opus.Notification("Haut fait de guilde", "|T" .. hf.icone .. ":16:16|t " .. hf.titre .. " (+" .. hf.points .. ") : en attente du site",
+			function () if Opus.OuvrirHautsFaits then Opus.OuvrirHautsFaits() end end)
+	end
+	if Opus.Rafraichir then Opus.Rafraichir() end
+end
+
 -- La bulle d'un haut fait : titre, description, points, et qui l'a.
 function Opus.BulleHautFait (cadre, hf, obtenu)
 	GameTooltip:SetOwner(cadre, "ANCHOR_RIGHT")
@@ -120,7 +172,11 @@ function Opus.BulleHautFait (cadre, hf, obtenu)
 	GameTooltip:AddLine(hf.points .. " point" .. (hf.points > 1 and "s" or "") .. (hf.cat ~= "" and (" · " .. hf.cat) or ""), 0.6, 0.6, 0.6)
 	if obtenu then
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine("Obtenu le " .. (obtenu.le and date("%d/%m/%Y", obtenu.le) or "?") .. (obtenu.note and (" · " .. obtenu.note) or ""), 0.25, 1, 0.25, true)
+		if obtenu.attente then
+			GameTooltip:AddLine("Obtenu le " .. date("%d/%m/%Y", obtenu.le) .. ", en attente du site : confirmé dès qu'un bridge l'aura relevé (après un /reload).", 1, 0.82, 0, true)
+		else
+			GameTooltip:AddLine("Obtenu le " .. (obtenu.le and date("%d/%m/%Y", obtenu.le) or "?") .. (obtenu.note and (" · " .. obtenu.note) or ""), 0.25, 1, 0.25, true)
+		end
 	end
 	if #hf.porteurs > 0 then
 		local noms = {}
