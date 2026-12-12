@@ -3,6 +3,14 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.37.4
+
+### Hauts faits
+- **Une phrase secrète trouvée s'affiche tout de suite** : quand tu écris en guilde la phrase d'un haut fait secret, ton addon te le montre aussitôt, avec sa notification, marqué « en attente du site ». La confirmation arrive au `/reload` suivant, une fois qu'un membre qui a le bridge a transmis la phrase. Le haut fait compte dans tes points à partir de ce moment.
+- Les hauts faits secrets ne sont plus visibles des officiers : seul le gardien des secrets les voit, ainsi que ceux qui les ont obtenus.
+
+*A secret phrase you find shows up right away: when you write a secret achievement's phrase in guild chat, your addon shows it at once, with its notification, marked "waiting for the site". It is confirmed at the next /reload, once a guild member with the bridge has passed the phrase on, and counts in your points from then on. Secret achievements are no longer visible to officers: only the keeper of secrets and those who earned them see them.*
+
 ## 0.37.3
 
 ### Hauts faits
