@@ -160,9 +160,10 @@ end
 
 local NOMS = { T = "objet", A = "attribution", M = "remise", K = "écart", X = "objection", D = "décision" }
 
+-- reste : rien (la soirée en cours), le numéro d'une soirée de /opus raid soirees, ou la soirée elle-même (sa table)
 local function Exporter (reste)
-	local n = tonumber(reste or "")
-	local s = Raid.db.soiree
+	local n = type(reste) ~= "table" and tonumber(reste or "")
+	local s = type(reste) == "table" and reste or Raid.db.soiree
 	if n then
 		s = Raid.Soirees()[n]
 		if not s then Msg(string.format("pas de soirée n° %d : /opus raid soirees les liste.", n)) return end

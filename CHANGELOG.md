@@ -7,11 +7,12 @@ Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://disc
 
 ### Raids
 - **Plus aucune soirée perdue** : l'addon garde désormais l'historique de toutes les soirées. Jusqu'ici, la soirée suivante effaçait la précédente, avec son rapport s'il n'était pas encore parti au site.
+- **Nouvelle vue « Soirées menées »** dans l'onglet Raids : à gauche, toutes les soirées menées ou suivies sur ce compte, la plus récente en premier ; à droite, la soirée choisie, objet par objet sous son boss, avec le gagnant, la voie (Suicide King, liste, désenchantement, banque, décision des officiers et son motif) et la remise. Les objets pas remis et les écarts ressortent en orange. Le bouton « Exporter… » sort le rapport de cette soirée, et la vue dit si elle est déjà validée sur le site.
 - `/opus raid soirees` liste les soirées gardées, la plus récente en premier ; `/opus raid export 2` ressort le rapport de la deuxième de la liste, à coller sur le site comme d'habitude.
 - Chaque soirée de guilde reste déposée pour le bridge (v0.8 et suivantes), sans jamais s'effacer, qui les envoie toutes au site : un bridge éteint un soir rattrape tout au lancement suivant. Le site ne compte rien en double.
 - Le message « le rapport de la soirée précédente n'est pas encore parti, fais /reload » disparaît : il n'a plus lieu d'être.
 
-*No raid evening is lost anymore: the addon now keeps the history of every evening. Until now the next evening erased the previous one, along with its report if it had not reached the site yet. `/opus raid soirees` lists the kept evenings, most recent first; `/opus raid export 2` brings back the report of the second one, to paste on the site as usual. Each guild evening stays deposited for the bridge, never erased (v0.8 and later), which sends them all to the site: a bridge that was off one evening catches up at its next start. The site never counts anything twice.*
+*No raid evening is lost anymore: the addon now keeps the history of every evening. Until now the next evening erased the previous one, along with its report if it had not reached the site yet. A new "Soirées menées" view in the Raids tab lists every evening led or followed on this account; pick one to see each item under its boss, its winner, its route and its hand-over, and export its report. `/opus raid soirees` lists the kept evenings, most recent first; `/opus raid export 2` brings back the report of the second one, to paste on the site as usual. Each guild evening stays deposited for the bridge, never erased (v0.8 and later), which sends them all to the site: a bridge that was off one evening catches up at its next start. The site never counts anything twice.*
 
 ## 0.37.4
 

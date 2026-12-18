@@ -1,8 +1,10 @@
--- PageRaids.lua : l'onglet « Raids », en trois vues.
+-- PageRaids.lua : l'onglet « Raids », en quatre vues.
 --   Ce soir     la soirée de guilde (l'ouvrir, la fermer, son état), l'instantané du site, les annonces du soir et le
 --               rapport à rendre au site ;
 --   Ma liste    mes listes de souhaits (rangs, objets déjà reçus), mes compteurs et ma place au Suicide King ;
---   Historique  les soirées validées des paliers en cours et ce que chaque objet est devenu.
+--   Historique  les soirées validées des paliers en cours et ce que chaque objet est devenu ;
+--   Soirées menées  toutes les soirées gardées par l'addon de ce compte (Raid.Soirees), la plus récente en premier :
+--               chaque objet, à qui, par quelle voie, sa remise ; et le rapport de n'importe laquelle, à exporter.
 -- Ma liste et l'historique viennent du site, par le bridge (OpusBridgeFeed.raids, écrit à la connexion) ; à défaut,
 -- ma liste est lue dans l'instantané importé. Les fenêtres du raid (butin, attributions, décision) restent à part :
 -- elles surgissent en pleine soirée.
@@ -15,7 +17,7 @@ local JOURS = { "dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam." }
 local QUALITES = { poor = 0, common = 1, uncommon = 2, rare = 3, epic = 4, legendary = 5 }
 
 local vue = "soir"
-local VUES = { { "soir", "Ce soir" }, { "liste", "Ma liste" }, { "historique", "Historique" } }
+local VUES = { { "soir", "Ce soir" }, { "liste", "Ma liste" }, { "historique", "Historique" }, { "menees", "Soirées menées" } }
 local defile = 0
 
 local function Pluriel (n, mot) return n .. " " .. mot .. (n > 1 and "s" or "") end
@@ -569,7 +571,7 @@ local function ConstruireSoir (cadre, largeur)
 	cadre.yAnnonces = -150
 	cadre.lignesSoir = {}
 	cadre.vide = Texte(cadre.yAnnonces - 2, largeur - 20)
-	cadre.vide:SetText(Opus.Gris("Aucune annonce ce soir. Les soirées passées sont dans l'historique."))
+	cadre.vide:SetText(Opus.Gris("Aucune annonce ce soir. Les soirées passées : « Historique » pour celles validées sur le site, « Soirées menées » pour toutes celles de ce compte."))
 	cadre.plusTot = Texte(0, largeur - 20)
 
 	cadre.titreRapport = Section("Rapport", -260)
@@ -607,10 +609,10 @@ local function ConstruireTexte (cadre, largeur)
 	cadre.ascenseur:Hide()
 end
 
-local function RafraichirTexte (cadre, texte)
+local function RafraichirTexte (cadre, texte, max)
 	cadre.texte:SetText(texte)
 	local total = cadre.texte:GetStringHeight() + 12
-	local visible = math.min(total, VUE_MAX)
+	local visible = math.min(total, max or VUE_MAX)
 	cadre.contenu:SetHeight(total)
 	cadre.defile:SetHeight(visible)
 	cadre:SetHeight(visible)
@@ -620,11 +622,206 @@ local function RafraichirTexte (cadre, texte)
 	return visible + 8
 end
 
+------------------------------------------------------------------------
+-- Soirées menées : l'historique que l'addon garde (Raid.Soirees), une liste à gauche, la soirée choisie à droite
+------------------------------------------------------------------------
+
+local choisie                   -- la soirée montrée (sa table) ; à défaut, la plus récente
+local hautListe = 0             -- la première soirée visible dans la liste
+local H_LIGNE, N_LIGNES, LARGEUR_LISTE, H_ENTETE = 34, 14, 220, 70
+local VOIE_NOM = { wish = "liste de souhaits", sk = "Suicide King", de = "désenchantement", partage = "partage du butin", suivi = "reçu, soirée suivie" }
+local MODE_NOM = { ramasse = "ramassé", echange = "par échange", banque = "à la banque", courrier = "par courrier" }
+local function Orange (t) return "|cffff8800" .. t .. "|r" end
+
+local function Genre (s)
+	if tostring(s.instantane or ""):match("^essai") then return Opus.Gris("essai") end
+	if s.suivi then return Opus.Normal("suivie") end
+	if s.guilde then return Opus.Vert("de guilde") end
+	return Opus.Gris("hors guilde")
+end
+-- le raid d'après l'instantané (« P1-10-20261217T1930 » : P1-10)
+local function RaidDe (s)
+	local i = tostring(s.instantane or "")
+	if i == "" then return "sans instantané" end
+	return i:match("^(.-)%-%d%d%d%d%d%d%d%dT%d%d%d%d$") or i
+end
+-- parmi les soirées validées que le site renvoie par le bridge (les plus récentes de chaque raid) : le code du raid
+local function ValideeSurLeSite (s)
+	local flux = Raid.Flux()
+	for _, p in ipairs(flux and flux.paliers or {}) do
+		for _, v in ipairs(type(p.soirees) == "table" and p.soirees or {}) do
+			if tonumber(v.debut) == s.debut and v.ml == s.ml then return p.code end
+		end
+	end
+end
+
+-- La soirée, objet par objet dans l'ordre où ils sont tombés, sous leur boss ; et son bilan en une ligne.
+local function TexteSoiree (s)
+	local A, M, K, D, O = {}, {}, {}, {}, {}
+	for _, e in ipairs(s.evenements) do
+		if e.lettre == "A" and e.tombe then A[e.tombe] = e
+		elseif e.lettre == "M" and e.attribution then M[e.attribution] = e
+		elseif e.lettre == "K" and e.attribution then K[e.attribution] = K[e.attribution] or {} table.insert(K[e.attribution], e)
+		elseif e.lettre == "O" and e.tombe then O[e.id] = e.tombe
+		elseif e.lettre == "D" and e.proposition and O[e.proposition] then D[O[e.proposition]] = e end
+	end
+	local lignes, boss = {}, nil
+	local n = { objets = 0, sk = 0, wish = 0, banque = 0, de = 0, pasRemis = 0, ecarts = 0 }
+	local function L (t) lignes[#lignes + 1] = t or " " end
+	for _, t in ipairs(s.evenements) do
+		if t.lettre == "T" then
+			n.objets = n.objets + 1
+			local b = (t.boss and t.boss ~= "") and t.boss or "hors boss"
+			if b ~= boss then
+				if boss then L() end
+				boss = b
+				L(Opus.Normal(b) .. Opus.Gris(" · " .. date("%H:%M", t.t) .. " · " .. Pluriel(#(t.presents or {}), "présent")))
+			end
+			local a = A[t.id]
+			local qui, voie, remise = Opus.Gris("pas attribué"), "", ""
+			if a then
+				if n[a.voie] then n[a.voie] = n[a.voie] + 1 end
+				local q = (a.attributaire and a.attributaire ~= "") and a.attributaire or nil
+				if a.voie == "banque" then qui = Opus.Gris("banque de guilde")
+				else
+					qui = q and Opus.Blanc(q) or Opus.Gris("la guilde")
+					voie = VOIE_NOM[a.voie] or a.voie or ""
+				end
+				local d = D[t.id]
+				if d and d.motif and d.motif ~= "" then voie = voie .. ", décision des officiers : « " .. d.motif .. " »" end
+				local m = M[a.id]
+				if m then
+					local autre = m.destinataire and m.destinataire ~= "" and m.destinataire ~= a.attributaire
+					remise = Opus.Vert("remis") .. Opus.Gris((autre and (" à " .. m.destinataire) or "") .. (MODE_NOM[m.mode] and (" " .. MODE_NOM[m.mode]) or ""))
+				end
+				for _, k in ipairs(K[a.id] or {}) do
+					if k.nature == "pas_remis" and not m then
+						remise = Orange("pas remis") n.pasRemis = n.pasRemis + 1
+					elseif k.nature == "autre_destinataire" then
+						remise = remise .. Orange(" (écart : parti chez " .. (k.detail or "?") .. ")") n.ecarts = n.ecarts + 1
+					end
+				end
+			end
+			L("   " .. Lien({ id = t.item }) .. "  " .. qui .. Opus.Gris(voie ~= "" and (" · " .. voie) or "") .. (remise ~= "" and (Opus.Gris(" · ") .. remise) or ""))
+		end
+	end
+	if #lignes == 0 then L(Opus.Gris("Aucun objet annoncé dans cette soirée.")) end
+	local bilan = { Pluriel(n.objets, "objet") }
+	if n.sk > 0 then bilan[#bilan + 1] = n.sk .. " au Suicide King" end
+	if n.wish > 0 then bilan[#bilan + 1] = n.wish .. " sur liste" end
+	if n.de > 0 then bilan[#bilan + 1] = n.de .. " désenchanté" .. (n.de > 1 and "s" or "") end
+	if n.banque > 0 then bilan[#bilan + 1] = n.banque .. " à la banque" end
+	if n.pasRemis > 0 then bilan[#bilan + 1] = Orange(n.pasRemis .. " pas remis") end
+	if n.ecarts > 0 then bilan[#bilan + 1] = Orange(Pluriel(n.ecarts, "écart")) end
+	return table.concat(lignes, "\n"), table.concat(bilan, Opus.Gris(" · "))
+end
+
+local function LigneMenee (cadre, k)
+	if cadre.lignes[k] then return cadre.lignes[k] end
+	local l = CreateFrame("Button", nil, cadre.liste)
+	l:SetSize(LARGEUR_LISTE, H_LIGNE - 2)
+	l:SetPoint("TOPLEFT", 0, -(k - 1) * H_LIGNE)
+	l.choix = l:CreateTexture(nil, "BACKGROUND")
+	l.choix:SetAllPoints() l.choix:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.12)
+	Opus.Survol(l)
+	l.haut = l:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	l.haut:SetPoint("TOPLEFT", 8, -4) l.haut:SetPoint("TOPRIGHT", -6, -4) l.haut:SetJustifyH("LEFT") l.haut:SetWordWrap(false)
+	l.bas = l:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	l.bas:SetPoint("BOTTOMLEFT", 8, 4) l.bas:SetPoint("BOTTOMRIGHT", -6, 4) l.bas:SetJustifyH("LEFT") l.bas:SetWordWrap(false)
+	l:SetScript("OnClick", function (self) choisie = self.soiree defile = 0 Opus.Rafraichir() end)
+	cadre.lignes[k] = l
+	return l
+end
+
+local function ConstruireMenees (cadre, largeur)
+	cadre.largeur = largeur
+	cadre.lignes = {}
+	cadre.liste = CreateFrame("Frame", nil, cadre)
+	cadre.liste:SetPoint("TOPLEFT", 4, -4) cadre.liste:SetSize(LARGEUR_LISTE, N_LIGNES * H_LIGNE)
+	cadre.liste:EnableMouseWheel(true)
+	cadre.liste:SetScript("OnMouseWheel", function (_, d) hautListe = math.max(0, hautListe - d) Opus.Rafraichir() end)
+	cadre.ascListe = Opus.Ascenseur(cadre, function (d) hautListe = math.floor(d / H_LIGNE + 0.5) Opus.Rafraichir() end)
+	cadre.ascListe:SetPoint("TOPLEFT", cadre.liste, "TOPRIGHT", 2, 0)
+	cadre.ascListe:SetPoint("BOTTOMLEFT", cadre.liste, "BOTTOMRIGHT", 2, 0)
+	cadre.ascListe:Hide()
+	cadre.filet = cadre:CreateTexture(nil, "BACKGROUND")
+	cadre.filet:SetWidth(1) cadre.filet:SetPoint("TOPLEFT", cadre.liste, "TOPRIGHT", 14, 0) cadre.filet:SetPoint("BOTTOMLEFT", cadre.liste, "BOTTOMRIGHT", 14, 0)
+	cadre.filet:SetColorTexture(1, 1, 1, 0.08)
+
+	local x = LARGEUR_LISTE + 26
+	cadre.titre = cadre:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	cadre.titre:SetPoint("TOPLEFT", x, -6) cadre.titre:SetJustifyH("LEFT")
+	cadre.sousTitre = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cadre.sousTitre:SetPoint("TOPLEFT", x, -28) cadre.sousTitre:SetWidth(largeur - x - 110) cadre.sousTitre:SetJustifyH("LEFT") cadre.sousTitre:SetWordWrap(false)
+	cadre.bilan = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cadre.bilan:SetPoint("TOPLEFT", x, -46) cadre.bilan:SetWidth(largeur - x) cadre.bilan:SetJustifyH("LEFT") cadre.bilan:SetWordWrap(false)
+	cadre.exporter = Raid.Bouton(cadre, "Exporter…", 90, function () if choisie then Raid.Exporter(choisie) end end, "sec")
+	cadre.exporter:SetPoint("TOPRIGHT", -8, -4)
+	cadre.exporter.bulle = function (self)
+		Raid.Ancrer(self)
+		GameTooltip:AddLine("Exporter le rapport de cette soirée", 1, 1, 1)
+		GameTooltip:AddLine("À coller sur le site, page Raids, « Rapports » du raid. Le bridge envoie déjà les soirées de guilde tout seul ; coller de nouveau ne compte rien en double.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end
+	cadre.vide = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cadre.vide:SetPoint("TOPLEFT", 8, -8) cadre.vide:SetWidth(largeur - 20) cadre.vide:SetJustifyH("LEFT")
+	cadre.vide:SetText(Opus.Gris("Aucune soirée menée sur ce compte. Le maître du butin retrouve ici toutes les soirées qu'il a menées ou suivies, objet par objet, et le rapport de chacune."))
+
+	cadre.detail = CreateFrame("Frame", nil, cadre)
+	cadre.detail:SetPoint("TOPLEFT", x, -H_ENTETE)
+	cadre.detail:SetWidth(largeur - x)
+	ConstruireTexte(cadre.detail, largeur - x)
+end
+
+local function RafraichirMenees (cadre)
+	local soirees = Raid.Soirees()
+	local rien = #soirees == 0
+	cadre.vide:SetShown(rien)
+	for _, f in ipairs({ cadre.liste, cadre.filet, cadre.titre, cadre.sousTitre, cadre.bilan, cadre.exporter, cadre.detail }) do f:SetShown(not rien) end
+	if rien then cadre.ascListe:Hide() cadre:SetHeight(40) return 48 end
+
+	-- la soirée choisie existe toujours (une soirée finie garde sa table en passant à l'historique)
+	local trouvee = false
+	for _, s in ipairs(soirees) do if s == choisie then trouvee = true end end
+	if not trouvee then choisie = soirees[1] end
+
+	hautListe = math.max(0, math.min(hautListe, #soirees - N_LIGNES))
+	for _, l in ipairs(cadre.lignes) do l:Hide() end
+	for k = 1, math.min(N_LIGNES, #soirees - hautListe) do
+		local s = soirees[hautListe + k]
+		local l = LigneMenee(cadre, k)
+		local objets = 0
+		for _, e in ipairs(s.evenements) do if e.lettre == "T" then objets = objets + 1 end end
+		l.soiree = s
+		l.haut:SetText(Jour(s.debut) .. date(" %H:%M", s.debut) .. "  " .. Genre(s))
+		l.bas:SetText(RaidDe(s) .. " · " .. Pluriel(objets, "objet") .. " · " .. (s.ml or "?"))
+		l.choix:SetShown(s == choisie)
+		l:Show()
+	end
+	cadre.ascListe:Recaler(hautListe * H_LIGNE, #soirees * H_LIGNE, N_LIGNES * H_LIGNE)
+
+	local s = choisie
+	local fin = s.derniere and s.derniere ~= s.debut and date(" – %H:%M", s.derniere) or ""
+	cadre.titre:SetText("Soirée du " .. Jour(s.debut) .. date(" %H:%M", s.debut) .. fin)
+	local etat = {}
+	local code = ValideeSurLeSite(s)
+	if code then etat[1] = Opus.Vert("validée sur le site (" .. code .. ")")
+	elseif Raid.db.rapports and Raid.db.rapports[s.ml .. "/" .. s.debut] then etat[1] = "rapport déposé pour le bridge" end
+	cadre.sousTitre:SetText(Opus.Blanc(s.ml or "?") .. Opus.Gris(" · ") .. Genre(s) .. Opus.Gris(" · instantané " .. (s.instantane or "aucun")
+		.. (#etat > 0 and (" · ") or "")) .. (etat[1] or ""))
+	local texte, bilan = TexteSoiree(s)
+	cadre.bilan:SetText(bilan)
+	local haut = RafraichirTexte(cadre.detail, texte, VUE_MAX - H_ENTETE)
+	local h = math.max(N_LIGNES * H_LIGNE + 8, H_ENTETE + haut)
+	cadre:SetHeight(h)
+	return h + 8
+end
+
 local function Rafraichir (cadre)
 	cadre.vues:Maj()
 	local _, maj = Raid.Flux()
 	cadre.fraicheur:SetText(maj and ("site : " .. Jour(maj) .. date(" %H:%M", maj)) or "")
-	for _, k in ipairs({ "soir", "liste", "historique" }) do cadre[k]:SetShown(vue == k) end
+	for _, k in ipairs({ "soir", "liste", "historique", "menees" }) do cadre[k]:SetShown(vue == k) end
 	if vue == "liste" then
 		local flux = Raid.Flux()
 		local hauteur = flux and BlocsListe(cadre.liste, flux)
@@ -643,6 +840,7 @@ local function Rafraichir (cadre)
 		return RafraichirTexte(cadre.liste, TexteListe())
 	end
 	if vue == "historique" then return RafraichirTexte(cadre.historique, TexteHistorique()) end
+	if vue == "menees" then return RafraichirMenees(cadre.menees) end
 	return RafraichirSoir(cadre.soir)
 end
 
@@ -651,13 +849,14 @@ local function Construire (cadre, barre)
 	cadre.vues = Opus.Onglets(barre, VUES, function () return vue end, function (v) vue = v defile = 0 Opus.Rafraichir() end)
 	cadre.fraicheur = barre:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	cadre.fraicheur:SetPoint("RIGHT", 0, 0)
-	for _, k in ipairs({ "soir", "liste", "historique" }) do
+	for _, k in ipairs({ "soir", "liste", "historique", "menees" }) do
 		cadre[k] = CreateFrame("Frame", nil, cadre)
 		cadre[k]:SetPoint("TOPLEFT") cadre[k]:SetPoint("TOPRIGHT") cadre[k]:SetHeight(1)
 	end
 	ConstruireSoir(cadre.soir, largeur)
 	ConstruireTexte(cadre.liste, largeur)
 	ConstruireTexte(cadre.historique, largeur)
+	ConstruireMenees(cadre.menees, largeur)
 end
 
 Opus.Page("raids", "Raids", Construire, Rafraichir, function (_, d) defile = math.max(0, defile - d * 60) end)
