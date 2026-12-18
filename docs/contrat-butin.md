@@ -63,7 +63,7 @@ récentes, avec les présents et les attributions dans l'ordre de la soirée), e
 apporté date de la dernière connexion.
 
 Dans l'autre sens, le rapport part sans copier-coller. Opus dépose la chaîne `OLS1:R:` dans `OpusDB.raid.rapports`,
-par id de soirée (`chaine`, `id`, `n` événements, `complet`, `t`), gardée 30 jours ; `OpusDB.raid.rapport` reprend le
+par id de soirée (`chaine`, `id`, `n` événements, `complet`, `t`), jamais effacée ; `OpusDB.raid.rapport` reprend le
 dernier dépôt de la soirée en cours, pour les bridges d'avant la v0.8. Le dépôt se fait quand la soirée de guilde se ferme, à l'export, et à la
 déconnexion ou au /reload (la soirée encore ouverte part alors sans les écarts « pas_remis », notés à sa fermeture).
 Seule une soirée de guilde se dépose : une annonce faite en groupe, soirée ouverte, la marque (`soiree.guilde`) ; les

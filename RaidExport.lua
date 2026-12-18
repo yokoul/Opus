@@ -78,10 +78,9 @@ end
 
 -- Les rapports déposés pour le bridge (OpusDB.raid.rapports, par id de soirée), qu'il envoie au site quand WoW écrit
 -- ses SavedVariables : à la déconnexion ou au /reload. Seulement les soirées de guilde, et seulement si elles ont changé
--- depuis le dernier dépôt. Chaque dépôt reste RAPPORTS_GARDES jours : une soirée suivante ne prend plus la place de la
+-- depuis le dernier dépôt. Aucun dépôt ne s'efface (c'est léger) : une soirée suivante ne prend plus la place de la
 -- précédente, et un bridge éteint ce soir-là rattrape tout au lancement suivant (le site ne compte rien en double).
 -- OpusDB.raid.rapport garde le dernier dépôt de la soirée en cours, pour les bridges d'avant la v0.8.
-local RAPPORTS_GARDES = 30
 function Raid.Deposer (sansEcarts, s)
 	s = s or Raid.db.soiree
 	-- une soirée d'essai (instantané « essai-… ») reste en jeu
@@ -96,9 +95,6 @@ function Raid.Deposer (sansEcarts, s)
 	d = { id = id, n = #s.evenements, complet = not sansEcarts or nil, chaine = chaine, t = time() }
 	Raid.db.rapports[id] = d
 	if s == Raid.db.soiree then Raid.db.rapport = d end
-	for k, r in pairs(Raid.db.rapports) do
-		if k ~= id and time() - (r.t or 0) > RAPPORTS_GARDES * 86400 then Raid.db.rapports[k] = nil end
-	end
 end
 
 -- Une soirée finie, que la suivante remplace : son rapport complet est déposé, puis elle rejoint l'historique
