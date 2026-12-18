@@ -48,6 +48,8 @@ end
 local function Soiree (annonce)
 	local s = Raid.db.soiree
 	if not s or time() - (s.derniere or 0) > 6 * 3600 or (annonce and Autre(s)) then
+		-- la soirée finie ne se perd pas : son rapport est déposé, et elle part dans l'historique
+		if s and Raid.Archiver then Raid.Archiver(s) end
 		local i = Raid.db.instantane
 		local sk = {}
 		for k, nom in ipairs(i and i.sk or {}) do sk[k] = nom end

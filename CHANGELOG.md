@@ -3,6 +3,16 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.38.0
+
+### Raids
+- **Plus aucune soirée perdue** : l'addon garde désormais l'historique de toutes les soirées. Jusqu'ici, la soirée suivante effaçait la précédente, avec son rapport s'il n'était pas encore parti au site.
+- `/opus raid soirees` liste les soirées gardées, la plus récente en premier ; `/opus raid export 2` ressort le rapport de la deuxième de la liste, à coller sur le site comme d'habitude.
+- Chaque soirée de guilde reste déposée 30 jours pour le bridge (v0.8 et suivantes), qui les envoie toutes au site : un bridge éteint un soir rattrape tout au lancement suivant. Le site ne compte rien en double.
+- Le message « le rapport de la soirée précédente n'est pas encore parti, fais /reload » disparaît : il n'a plus lieu d'être.
+
+*No raid evening is lost anymore: the addon now keeps the history of every evening. Until now the next evening erased the previous one, along with its report if it had not reached the site yet. `/opus raid soirees` lists the kept evenings, most recent first; `/opus raid export 2` brings back the report of the second one, to paste on the site as usual. Each guild evening stays deposited for 30 days for the bridge (v0.8 and later), which sends them all to the site: a bridge that was off one evening catches up at its next start. The site never counts anything twice.*
+
 ## 0.37.4
 
 ### Hauts faits

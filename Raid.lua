@@ -377,15 +377,6 @@ end
 -- listes de souhaits. Un seul membre suit la soirée : deux suivis feraient deux rapports.
 ------------------------------------------------------------------------
 
--- Le bridge n'envoie qu'un rapport à la fois, quand le jeu écrit ses sauvegardes (/reload, déconnexion) : celui d'une
--- soirée finie dans cette session attend encore, et la soirée suivante prendrait sa place.
-function Raid.AvertirRapport ()
-	local s = Raid.db.soiree
-	if Raid.rapportEnAttente and s and s.guilde and Raid.rapportEnAttente == s.ml .. "/" .. s.debut then
-		Raid.Msg("|cffff8800le rapport de la soirée précédente n'est pas encore parti au site|r : fais /reload maintenant (avant le premier objet), sinon celui de cette soirée prendra sa place.")
-	end
-end
-
 function Raid.Suivre ()
 	if not Raid.PeutMenerSoiree() and not Raid.PeutGerer() then Raid.Msg("suivre une soirée : " .. Raid.QUI_MENE .. ".") return false end
 	if not IsInRaid() and not IsInGroup() then Raid.Msg("une soirée se suit en raid.") return false end
@@ -400,7 +391,6 @@ function Raid.Suivre ()
 	end
 	Raid.db.suivi = { debut = time(), par = Raid.MonNom() }
 	if Raid.DireSuivi then Raid.DireSuivi() end
-	Raid.AvertirRapport()
 	Raid.Msg("soirée suivie : Opus note ce que les membres de la guilde reçoivent (objets épiques, et ceux des listes), sans rien annoncer ni mener. Un seul membre suit la soirée. Pour finir : /opus raid fermer.")
 	if Opus.Rafraichir then Opus.Rafraichir() end
 	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
@@ -476,7 +466,6 @@ function Raid.OuvrirSoiree (pour)
 		return false, raison
 	end
 	Raid.db.ouverte = { debut = time(), par = pour or Raid.MonNom() }
-	Raid.AvertirRapport()
 	suspendue = false
 	Raid.Annoncer(string.format("Soirée de guilde ouverte : le butin suit les règles d'Opus (%d sur %d de la guilde).", guilde, taille))
 	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end

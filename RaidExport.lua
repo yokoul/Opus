@@ -56,10 +56,10 @@ local function PasRemis (s)
 	return n
 end
 
--- Le rapport de la soirée en cours (ou de la dernière) ; nil s'il n'y en a pas. sansEcarts : sans noter les
--- attributions pas encore remises (la soirée continue peut-être).
-function Raid.Rapport (sansEcarts)
-	local s = Raid.db.soiree
+-- Le rapport d'une soirée (par défaut celle en cours, ou la dernière) ; nil s'il n'y en a pas. sansEcarts : sans
+-- noter les attributions pas encore remises (la soirée continue peut-être).
+function Raid.Rapport (sansEcarts, s)
+	s = s or Raid.db.soiree
 	if not s or #s.evenements == 0 then return nil end
 	local nonRemis = sansEcarts and 0 or PasRemis(s)
 	local lignes = { table.concat({ "E", s.ml .. "/" .. s.debut, Champ(s.instantane), Champ(s.ml), s.debut, s.derniere or time() }, ";") }
@@ -76,19 +76,50 @@ function Raid.Rapport (sansEcarts)
 	return Raid.Signer("OLS1:R:" .. table.concat(lignes, "~")), compte, nonRemis
 end
 
--- Le rapport déposé pour le bridge (OpusDB.raid.rapport), qui l'envoie au site quand WoW écrit ses SavedVariables :
--- à la déconnexion ou au /reload. Seulement une soirée de guilde, et seulement si elle a changé depuis le dernier dépôt.
-function Raid.Deposer (sansEcarts)
-	local s = Raid.db.soiree
+-- Les rapports déposés pour le bridge (OpusDB.raid.rapports, par id de soirée), qu'il envoie au site quand WoW écrit
+-- ses SavedVariables : à la déconnexion ou au /reload. Seulement les soirées de guilde, et seulement si elles ont changé
+-- depuis le dernier dépôt. Chaque dépôt reste RAPPORTS_GARDES jours : une soirée suivante ne prend plus la place de la
+-- précédente, et un bridge éteint ce soir-là rattrape tout au lancement suivant (le site ne compte rien en double).
+-- OpusDB.raid.rapport garde le dernier dépôt de la soirée en cours, pour les bridges d'avant la v0.8.
+local RAPPORTS_GARDES = 30
+function Raid.Deposer (sansEcarts, s)
+	s = s or Raid.db.soiree
 	-- une soirée d'essai (instantané « essai-… ») reste en jeu
 	if not s or not s.guilde or tostring(s.instantane or ""):match("^essai") then return end
-	local d = Raid.db.rapport
-	if d and d.id == s.ml .. "/" .. s.debut and d.n == #s.evenements and (sansEcarts or d.complet) then return end
-	local chaine = Raid.Rapport(sansEcarts)
+	local id = s.ml .. "/" .. s.debut
+	Raid.db.rapports = Raid.db.rapports or {}
+	local d = Raid.db.rapports[id]
+	if d and d.n == #s.evenements and (sansEcarts or d.complet) then return end
+	local chaine = Raid.Rapport(sansEcarts, s)
 	if not chaine then return end
 	-- compté après coup : les écarts « pas_remis » viennent de s'ajouter au journal
-	Raid.rapportEnAttente = s.ml .. "/" .. s.debut      -- (de cette session : pas encore lu par le bridge)
-	Raid.db.rapport = { id = s.ml .. "/" .. s.debut, n = #s.evenements, complet = not sansEcarts or nil, chaine = chaine, t = time() }
+	d = { id = id, n = #s.evenements, complet = not sansEcarts or nil, chaine = chaine, t = time() }
+	Raid.db.rapports[id] = d
+	if s == Raid.db.soiree then Raid.db.rapport = d end
+	for k, r in pairs(Raid.db.rapports) do
+		if k ~= id and time() - (r.t or 0) > RAPPORTS_GARDES * 86400 then Raid.db.rapports[k] = nil end
+	end
+end
+
+-- Une soirée finie, que la suivante remplace : son rapport complet est déposé, puis elle rejoint l'historique
+-- (OpusDB.raid.historique), qui garde toutes les soirées, la plus ancienne en premier. Rien ne se perd :
+-- /opus raid soirees les liste, /opus raid export N ressort le rapport de n'importe laquelle.
+function Raid.Archiver (s)
+	if not s or #(s.evenements or {}) == 0 then return end
+	s.attributionsGardees = nil
+	Raid.Deposer(false, s)
+	Raid.db.historique = Raid.db.historique or {}
+	table.insert(Raid.db.historique, s)
+end
+
+-- Les soirées connues, la plus récente en premier : la soirée en cours (ou la dernière), puis l'historique.
+function Raid.Soirees ()
+	local t = {}
+	local s = Raid.db.soiree
+	if s and #s.evenements > 0 then t[1] = s end
+	local h = Raid.db.historique or {}
+	for k = #h, 1, -1 do t[#t + 1] = h[k] end
+	return t
 end
 
 -- à la déconnexion (ou au /reload) : la soirée en cours part telle quelle, les écarts attendent sa fermeture
@@ -133,10 +164,16 @@ end
 
 local NOMS = { T = "objet", A = "attribution", M = "remise", K = "écart", X = "objection", D = "décision" }
 
-local function Exporter ()
-	local chaine, compte, nonRemis = Raid.Rapport()
+local function Exporter (reste)
+	local n = tonumber(reste or "")
+	local s = Raid.db.soiree
+	if n then
+		s = Raid.Soirees()[n]
+		if not s then Msg(string.format("pas de soirée n° %d : /opus raid soirees les liste.", n)) return end
+	end
+	local chaine, compte, nonRemis = Raid.Rapport(false, s)
 	if not chaine then Msg("rien à exporter : aucune annonce dans la soirée.") return end
-	Raid.Deposer()
+	Raid.Deposer(false, s)
 	if not f then Construire() end
 	f.chaine = chaine
 	f.texte:SetText(chaine)
@@ -145,7 +182,6 @@ local function Exporter ()
 		local n = compte[l] or 0
 		if n > 0 then parties[#parties + 1] = n .. " " .. NOMS[l] .. (n > 1 and "s" or "") end
 	end
-	local s = Raid.db.soiree
 	f.etat:SetText(string.format("Soirée du %s, %s. %d caractères.", date("%d/%m à %H:%M", s.debut), table.concat(parties, ", "), #chaine))
 	if nonRemis > 0 then
 		Msg(string.format("|cffffd100%d attribution%s pas encore remise%s|r : noté%s pour la revue (/opus raid remises).",
@@ -157,4 +193,18 @@ local function Exporter ()
 end
 
 Raid.Exporter = Exporter
-Raid.Commande("export", "export", "le rapport de la soirée, à coller sur le site", Exporter)
+Raid.Commande("export", "export [n]", "le rapport de la soirée (ou de la n-ième de /opus raid soirees), à coller sur le site", Exporter)
+
+local function Lister ()
+	local t = Raid.Soirees()
+	if #t == 0 then Msg("aucune soirée gardée.") return end
+	Msg(string.format("%d soirée%s gardée%s, la plus récente en premier (/opus raid export n pour son rapport) :", #t, #t > 1 and "s" or "", #t > 1 and "s" or ""))
+	for k, s in ipairs(t) do
+		local objets = 0
+		for _, e in ipairs(s.evenements) do if e.lettre == "A" then objets = objets + 1 end end
+		local genre = tostring(s.instantane or ""):match("^essai") and "essai" or s.suivi and "suivie" or s.guilde and "de guilde" or "hors guilde"
+		DEFAULT_CHAT_FRAME:AddMessage(string.format("  |cffffd100%d|r — %s, %s, %s : %d objet%s attribué%s, instantané %s",
+			k, date("%d/%m/%y %H:%M", s.debut), s.ml or "?", genre, objets, objets > 1 and "s" or "", objets > 1 and "s" or "", s.instantane or "aucun"))
+	end
+end
+Raid.Commande("soirees", "soirees", "les soirées gardées (toutes), pour en exporter une", Lister)
