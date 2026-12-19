@@ -5,12 +5,15 @@
 --   S;n;itemID;secondes;item:…                        un Suicide King : les intéressés se déclarent
 --   R;n;état;attributaire;itemID;1                    la fin : attribue, trancher, de ou banque (1 : en direct)
 --   K;n;déclaré,déclaré…                              au Suicide King : les déclarés, du mieux placé au moins bien
---   G;ouverte;début;par;objection;vote;sk;seuil       la soirée : ouverte (1) ou non (0), depuis quand, par qui, ses
---                                                     durées (s) et son seuil (%) ; à l'ouverture, à la fermeture, à Q
+--   G;ouverte;début;par;objection;vote;sk;seuil;raid  la soirée : ouverte (1) ou non (0), depuis quand, par qui, ses
+--                                                     durées (s), son seuil (%) et le code de son raid (0.39 ; vide :
+--                                                     sans raid) ; à l'ouverture, à la fermeture, à Q
 --   N;nom;raison                                       une demande de ce joueur refusée, et pourquoi
 -- Un joueur qui recharge envoie Q (où en est la soirée ?) : le maître du butin renvoie l'état des annonces.
--- Un chef du raid ou un officier qui n'est pas maître du butin envoie H;ouvrir ou H;fermer : le maître du butin le fait
--- chez lui (c'est sa soirée qui mène le butin), puis diffuse G.
+-- Un chef du raid ou un officier qui n'est pas maître du butin envoie H;ouvrir;raid ou H;fermer : le maître du butin le
+-- fait chez lui (c'est sa soirée qui mène le butin), puis diffuse G. Le code du raid est en fin de message : une
+-- version d'avant la 0.39 ne le lit pas (elle ouvre sans raid), et son H sans code ouvre sans raid ici.
+-- La réplication du rapport (messages Y, J, Z, U) est dans RaidReplique.lua.
 -- Les joueurs lui répondent, sur le même canal : O;n;motif (objection), B;n;candidat (un vote), W;n (je le veux),
 -- X;n (je passe, au Suicide King), L;n;nom (je le laisse, à ce candidat).
 -- Le canal raid (« !objection »…) reste ouvert à côté : un joueur sans addon, ou des messages d'addon bloqués en
@@ -67,13 +70,13 @@ function Raid.DiffuserSoiree ()
 	if Raid.MaitreButin() ~= Raid.MonNom() then return false end
 	local o = Raid.db and Raid.db.ouverte
 	return Envoyer(table.concat({ "G", o and 1 or 0, o and o.debut or 0, Champ(o and o.par), Raid.Duree("objection"), Raid.Duree("vote"),
-		Raid.Duree("sk"), math.floor(Raid.Seuil() * 100 + 0.5) }, FS))
+		Raid.Duree("sk"), math.floor(Raid.Seuil() * 100 + 0.5), Champ(o and o.raid) }, FS))
 end
 
 -- un chef du raid ou un officier demande au maître du butin d'ouvrir ou de fermer ; sans réponse, on le dit
 local attenteDe
-function Raid.DemanderAuMaitre (quoi, ml)
-	if not Envoyer("H" .. FS .. quoi) then Msg("impossible de joindre " .. ml .. " (messages d'addon refusés ici).") return false end
+function Raid.DemanderAuMaitre (quoi, ml, code)
+	if not Envoyer("H" .. FS .. quoi .. ((quoi == "ouvrir" and code) and (FS .. Champ(code)) or "")) then Msg("impossible de joindre " .. ml .. " (messages d'addon refusés ici).") return false end
 	Msg((quoi == "ouvrir" and "ouverture" or "fermeture") .. " de la soirée demandée à " .. ml .. ", maître du butin : c'est sa soirée qui mène le butin.")
 	local jeton = {}
 	attenteDe = jeton
@@ -92,14 +95,26 @@ local function Recevoir_G (de, c)
 	Raid.ref = { ml = de, ouverte = ouverte, debut = debut, par = c[4] ~= "" and c[4] or nil,
 		objection = tonumber(c[5]), vote = tonumber(c[6]), sk = tonumber(c[7]), seuil = tonumber(c[8]) and tonumber(c[8]) / 100 or nil }
 	local o = Raid.db.ouverte
+	-- le raid de la soirée (0.39) ; absent d'un maître du butin en 0.38 : sans raid
+	local code = c[9] ~= nil and c[9] ~= "" and c[9] or nil
+	Raid.ref.raid = code
 	if ouverte and not (o and o.debut == debut) then
-		Raid.db.ouverte = { debut = debut or time(), par = Raid.ref.par or de, ml = de }
-		Msg("soirée de guilde ouverte par " .. (Raid.ref.par or de) .. (Raid.ref.par ~= de and (", menée par " .. de .. ", maître du butin") or "") .. ".")
+		local r = code and Raid.RaidDuFlux(code)
+		Raid.db.ouverte = { debut = debut or time(), par = Raid.ref.par or de, ml = de, raid = code, nomRaid = r and r.nom or nil }
+		Msg("soirée de guilde ouverte par " .. (Raid.ref.par or de) .. (Raid.ref.par ~= de and (", menée par " .. de .. ", maître du butin") or "")
+			.. (code and (" · raid " .. Raid.NomDuRaid(code, r and r.nom)) or "") .. ".")
+		-- un second qui gère le butin tient les mêmes listes prêtes (import du flux, avertissements)
+		if code and Raid.PeutGerer() then Raid.PreparerSoiree(code) end
+	elseif ouverte and o and o.ml == de and o.raid ~= code then
+		-- la même soirée, redite avec son raid (ou sans) : celle du maître du butin fait foi
+		local r = code and Raid.RaidDuFlux(code)
+		o.raid, o.nomRaid = code, r and r.nom or nil
+		if code and Raid.PeutGerer() then Raid.PreparerSoiree(code) end
 	elseif not ouverte and o and not o.ml and not o.demande and Raid.PeutMenerSoiree() then
 		-- La soirée a été ouverte ici avant qu'il ne soit maître du butin (on ouvre, puis on le désigne) : il ne la
 		-- connaît pas, et son « fermée » la fermait chez tout le monde. On lui demande de la reprendre, une fois.
 		o.demande = true
-		Raid.DemanderAuMaitre("ouvrir", de)
+		Raid.DemanderAuMaitre("ouvrir", de, o.raid)
 		return
 	elseif not ouverte and o then
 		Raid.db.ouverte = nil
@@ -169,7 +184,7 @@ local function Recevoir_H (de, m, c)
 	end
 	local ok, raison
 	if quoi == "ouvrir" then
-		if Raid.db.ouverte then ok = true else ok, raison = Raid.OuvrirSoiree(de) end
+		if Raid.db.ouverte then ok = true else ok, raison = Raid.OuvrirSoiree(de, c[3]) end
 	else
 		if not Raid.db.ouverte then ok = true else ok, raison = Raid.FermerSoiree(de) end
 	end

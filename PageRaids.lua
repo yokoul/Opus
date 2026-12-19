@@ -27,12 +27,7 @@ local function Jour (t) local d = date("*t", t) return ("%s %d/%d"):format(JOURS
 -- le flux du site (bridge)
 ------------------------------------------------------------------------
 
--- le bloc raids écrit par le bridge, et quand le site l'a produit ; nil sans bridge
-function Raid.Flux ()
-	local f = OpusBridgeFeed
-	if type(f) ~= "table" or type(f.raids) ~= "table" or type(f.raids.paliers) ~= "table" then return nil end
-	return f.raids, tonumber(f.raids.maj)
-end
+-- (Raid.Flux, le bloc raids écrit par le bridge, est dans Raid.lua avec le raid de la soirée)
 
 -- le lien d'un objet du flux : celui du jeu s'il est en cache, sinon son nom à la couleur de sa qualité
 local Info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -347,17 +342,8 @@ local function EtatSoiree ()
 	return Opus.Vert("Soirée ouverte à " .. date("%H:%M", o.debut)) .. Opus.Gris(" par " .. (o.par or "?") .. compo)
 end
 
--- l'instantané que le bridge a apporté (le palier le plus récent qui en a un), pour un officier du butin
-local function InstantaneDuFlux ()
-	local flux = Raid.Flux()
-	if not flux or type(flux.instantanes) ~= "table" then return nil end
-	for _, p in ipairs(flux.paliers) do
-		local texte = flux.instantanes[p.code]
-		if type(texte) == "string" and texte ~= "" then return texte, p.code end
-	end
-	return nil
-end
-Raid.InstantaneDuFlux = InstantaneDuFlux
+-- l'instantané que le bridge a apporté pour le raid de la soirée ouverte (Raid.lua) ; à défaut le premier du flux
+local InstantaneDuFlux = Raid.InstantaneDuFlux
 
 local function Chrono (a)
 	local reste = math.max(0, math.floor((a.fin or 0) - GetTime()))
@@ -367,7 +353,8 @@ end
 -- Une annonce du soir : sa pastille (texte, sens, comme dans la fenêtre du butin), à qui, et par quelle voie.
 local function EtatDuSoir (a)
 	local dest = a.attributaire and a.attributaire ~= "" and a.attributaire or nil
-	local voie = a.decision and "décision des officiers" or a.interesses and "Suicide King" or (a.objecteurs and #a.objecteurs > 0) and "vote"
+	-- (hors butin : donné directement par le maître du butin, Raid.DonnerDirect ; avant « décision », qu'il porte aussi)
+	local voie = a.divers and "hors butin" or a.decision and "décision des officiers" or a.interesses and "Suicide King" or (a.objecteurs and #a.objecteurs > 0) and "vote"
 		or a.etat == "de" and "désenchantement" or a.etat == "banque" and "personne" or "liste"
 	if a.etat == "delai" then return "objections " .. Chrono(a), "cours", a.propose and ("proposé : " .. a.propose) or "", "liste" end
 	if a.etat == "vote" then return "vote " .. Chrono(a), "cours", a.propose and ("proposé : " .. a.propose) or "", "vote" end
@@ -416,20 +403,50 @@ local function RafraichirSoir (cadre)
 	local aRemettre = #Raid.ARemettre()
 	cadre.butin:SetText(aRemettre > 0 and ("Volet · " .. aRemettre .. " à remettre") or "Volet du butin")
 
-	-- l'instantané, sur une ligne ; qui l'a importé, au survol de « Détail »
+	-- L'instantané, sur deux lignes : le raid de la soirée (à défaut celui de l'instantané) et ce qui est importé ;
+	-- puis ses listes : quand elles ont été calculées (i.date, pas l'heure de l'import), ce que le site en dit, et en
+	-- rouge quand ce sont celles d'un autre raid que celui de la soirée (tout ce qui est en liste partirait en
+	-- Suicide King). Qui l'a importé : au survol de « Détail ».
+	local tier = i and (i.tier or "") ~= "" and i.tier or nil
+	local codeSoiree = o and o.raid or nil
+	local autre = tier ~= nil and codeSoiree ~= nil and tier:lower() ~= codeSoiree:lower()
+	local raid = Raid.RaidDuFlux(codeSoiree or tier)
+	local nomRaid = codeSoiree and Raid.NomDuRaid(codeSoiree, o.nomRaid) or tier and Raid.NomDuRaid(tier) or nil
+	local comptes = Raid.TexteListes(raid)
+	if comptes then comptes = raid.validees == 0 and Opus.Rouge(comptes) or Opus.Gris(comptes) end
+	local vieux = Raid.FluxVieux()
+	local lignes = {}
 	if i then
-		cadre.instantane:SetText(Opus.Blanc(i.id) .. "  " .. Opus.Gris(string.format("%s · %s · %s · %s",
-			i.tier ~= "" and i.tier or "?", Pluriel(i.nJoueurs, "joueur"), Pluriel(i.nObjets, "objet"), date("%d/%m %H:%M", i.importe or i.date))))
+		cadre.instantane:SetText(Opus.Blanc(nomRaid or "?") .. "  " .. Opus.Gris(string.format("%s · %s · %s",
+			i.id, Pluriel(i.nJoueurs, "joueur"), Pluriel(i.nObjets, "objet"))))
+		if autre then
+			lignes[1] = Opus.Rouge("listes de " .. Raid.NomDuRaid(tier) .. ", pas du raid de la soirée : importe son instantané")
+		else
+			lignes[1] = Opus.Gris("listes calculées " .. Raid.TexteAge(i.date or i.importe) .. date(" (%d/%m %H:%M)", i.date or i.importe))
+			if comptes then lignes[2] = comptes end
+		end
 	else
-		cadre.instantane:SetText(Opus.Gris("Aucun instantané : importe-le du bridge, ou colle celui du site."))
+		cadre.instantane:SetText((codeSoiree and (Opus.Blanc(nomRaid) .. "  ") or "") .. Opus.Gris("Aucun instantané : importe-le du bridge, ou colle celui du site."))
+		if comptes then lignes[1] = comptes end
 	end
+	-- (ouverte sans bridge, ou par une commande d'avant : les listes restent celles de l'instantané déjà importé)
+	if o and not codeSoiree then table.insert(lignes, 1, Opus.Rouge("soirée ouverte sans raid choisi")) end
+	if vieux then lignes[#lignes + 1] = "|cffff8800flux du site de plus de 15 min|r" end
+	cadre.listes:SetText(table.concat(lignes, Opus.Gris(" · ")))
+	-- recharger : montré quand le flux a vieilli, cliquable quand recharger ne casse rien (ni combat ni tour en cours) ;
+	-- les deux lignes lui laissent la place
+	cadre.recharger:SetShown(vieux)
+	cadre.recharger:SetEnabled(Raid.RechargeUtile())
+	cadre.recharger.raison = "Pas maintenant : en combat, ou un tour est en cours."
+	for _, t in ipairs({ cadre.instantane, cadre.listes }) do t:SetWidth(cadre.largeur - (vieux and 392 or 300)) end
 	cadre.importer:SetEnabled(gere)
 	cadre.importer.raison = "L'import " .. Raid.QuiPeut() .. "."
 	local texte = InstantaneDuFlux()
 	local nouveau = gere and texte ~= nil and not (i and texte:find(i.id, 1, true))
 	cadre.duBridge:SetEnabled(nouveau)
 	cadre.duBridge:SetGenre(nouveau and "prim" or "sec")
-	cadre.duBridge.raison = not texte and "Le bridge n'a pas apporté d'instantané (pas officier du butin, ou pas de raid ouvert)."
+	cadre.duBridge.raison = not texte and (codeSoiree and ("Le bridge n'a pas apporté d'instantané pour " .. nomRaid .. " (pas officier du butin, ou aucune liste validée pour ce raid).")
+			or "Le bridge n'a pas apporté d'instantané (pas officier du butin, ou pas de raid ouvert).")
 		or (i and texte:find(i.id, 1, true)) and "L'instantané du bridge est déjà importé." or ("L'import " .. Raid.QuiPeut() .. ".")
 	cadre.detail:SetEnabled(i ~= nil)
 	cadre.detail.raison = "Aucun instantané importé."
@@ -492,8 +509,17 @@ local function RafraichirSoir (cadre)
 	-- le rapport, en une ligne
 	local s = Raid.db.soiree
 	local n = s and #s.evenements or 0
-	cadre.rapport:SetText(n > 0 and (Opus.Blanc(Pluriel(n, "événement")) .. Opus.Gris(" · soirée du " .. date("%d/%m %H:%M", s.debut)
-		.. " · part au site par le bridge à la déconnexion")) or Opus.Gris("Rien à rendre au site pour l'instant."))
+	-- où il en est, d'après ce que le site dit avoir reçu (Raid.EtatRapport) ; un essai et une soirée hors guilde ne
+	-- partent pas tout seuls
+	local etatRapport, sensRapport = Raid.EtatRapport()
+	if etatRapport then
+		etatRapport = sensRapport == "fait" and Opus.Vert(etatRapport) or sensRapport == "afaire" and ("|cffffcc33" .. etatRapport .. "|r") or Opus.Gris(etatRapport)
+	elseif n > 0 then
+		etatRapport = Opus.Gris(tostring(s.instantane or ""):match("^essai") and "essai : ne part pas au site"
+			or "soirée hors guilde : ne part pas toute seule au site (« Exporter » pour le coller)")
+	end
+	cadre.rapport:SetText(n > 0 and (Opus.Blanc(Pluriel(n, "événement")) .. Opus.Gris(" · soirée du " .. date("%d/%m %H:%M", s.debut) .. " · ") .. etatRapport)
+		or Opus.Gris("Rien à rendre au site pour l'instant."))
 	cadre.exporter:SetEnabled(n > 0)
 	cadre.exporter.raison = "Rien à exporter : aucun événement noté ce soir."
 	cadre.titreRapport:SetPoint("TOPLEFT", 4, y)
@@ -541,7 +567,8 @@ local function ConstruireSoir (cadre, largeur)
 	Bulle(cadre.butin, "Le volet du butin", "Les objets en cours, ta liste, ce qui est parti ce soir. Il s'ouvre aussi par sa languette, au bord gauche de l'écran.")
 
 	Section("Instantané", -54)
-	cadre.instantane = Texte(-78, largeur - 300)
+	cadre.instantane = Texte(-76, largeur - 300)
+	cadre.listes = Texte(-92, largeur - 300)
 	cadre.importer = Raid.Bouton(cadre, "Coller…", 76, function () Raid.OuvrirImport() end, "sec")
 	cadre.importer:SetPoint("TOPRIGHT", -8, -72)
 	Bulle(cadre.importer, "Coller l'instantané", "La chaîne « OLS1:I: » de la page Raids du site, avant la soirée.")
@@ -550,9 +577,14 @@ local function ConstruireSoir (cadre, largeur)
 		if texte and Raid.ImporterInstantane(texte) then Opus.Rafraichir() end
 	end, "sec")
 	cadre.duBridge:SetPoint("RIGHT", cadre.importer, "LEFT", -6, 0)
-	Bulle(cadre.duBridge, "Importer depuis le bridge", "L'instantané du raid en cours, apporté par le bridge à ta connexion (un rapport validé depuis demande un /reload, le bridge allumé).")
+	Bulle(cadre.duBridge, "Importer depuis le bridge", "L'instantané du raid de la soirée (ou, sans soirée, du premier raid du site), apporté par le bridge au chargement de l'interface (un rapport validé ou une liste validée depuis demande un rechargement, le bridge allumé).")
 	cadre.detail = Raid.Bouton(cadre, "Détail", 66, function () Raid.Executer("etat") end, "sec")
 	cadre.detail:SetPoint("RIGHT", cadre.duBridge, "LEFT", -6, 0)
+	-- recharger l'interface, confirmé : le seul moyen de relire le flux du bridge (montré quand il a vieilli)
+	cadre.recharger = Raid.Bouton(cadre, "Recharger", 86, function () Raid.ProposerRechargement() end, "prim")
+	cadre.recharger:SetPoint("RIGHT", cadre.detail, "LEFT", -6, 0)
+	Bulle(cadre.recharger, "Recharger l'interface", "Le flux du site a plus de 15 minutes : le bridge le rafraîchit toutes les 2 minutes, mais le jeu ne le relit qu'au rechargement de l'interface.")
+	cadre.recharger:Hide()
 	Bulle(cadre.detail, "Détail de l'instantané", function ()
 		local i = Raid.db.instantane
 		return i and string.format("%s, raid %s : %s, %s. Importé le %s par %s. Le détail complet part dans la discussion.", i.id, i.tier ~= "" and i.tier or "?",
@@ -578,7 +610,7 @@ local function ConstruireSoir (cadre, largeur)
 	cadre.rapport = Texte(-286, largeur - 140)
 	cadre.exporter = Raid.Bouton(cadre, "Exporter…", 90, function () Raid.Exporter() end, "sec")
 	cadre.exporter:SetPoint("TOPRIGHT", -8, -280)
-	Bulle(cadre.exporter, "Exporter le rapport", "Avec le bridge, le rapport part tout seul au site à la déconnexion. Sans lui, à coller sur le site, page Raids, « Rapports » du raid. Rien ne compte en double.")
+	Bulle(cadre.exporter, "Exporter le rapport", "Avec le bridge, le rapport part tout seul au site au rechargement de l'interface (proposé à la fermeture de la soirée) ou à la déconnexion. Sans lui, à coller sur le site, page Raids, « Rapports » du raid. Rien ne compte en double.")
 end
 
 ------------------------------------------------------------------------
@@ -628,8 +660,10 @@ end
 
 local choisie                   -- la soirée montrée (sa table) ; à défaut, la plus récente
 local hautListe = 0             -- la première soirée visible dans la liste
-local H_LIGNE, N_LIGNES, LARGEUR_LISTE, H_ENTETE = 34, 14, 220, 70
-local VOIE_NOM = { wish = "liste de souhaits", sk = "Suicide King", de = "désenchantement", partage = "partage du butin", suivi = "reçu, soirée suivie" }
+local H_LIGNE, N_LIGNES, LARGEUR_LISTE, H_ENTETE = 34, 14, 220, 86
+-- (divers : hors butin, donné directement par le maître du butin ; ni prio perdue ni Suicide King sur le site)
+local VOIE_NOM = { wish = "liste de souhaits", sk = "Suicide King", de = "désenchantement", partage = "partage du butin", suivi = "reçu, soirée suivie",
+	divers = "hors butin" }
 local MODE_NOM = { ramasse = "ramassé", echange = "par échange", banque = "à la banque", courrier = "par courrier" }
 local function Orange (t) return "|cffff8800" .. t .. "|r" end
 
@@ -639,8 +673,10 @@ local function Genre (s)
 	if s.guilde then return Opus.Vert("de guilde") end
 	return Opus.Gris("hors guilde")
 end
--- le raid d'après l'instantané (« P1-10-20261217T1930 » : P1-10)
+-- le raid de la soirée : son code, noté au journal depuis la 0.39 ; avant, d'après l'instantané
+-- (« P1-10-20261217T1930 » : P1-10)
 local function RaidDe (s)
+	if s.raid and s.raid ~= "" then return tostring(s.raid) end
 	local i = tostring(s.instantane or "")
 	if i == "" then return "sans instantané" end
 	return i:match("^(.-)%-%d%d%d%d%d%d%d%dT%d%d%d%d$") or i
@@ -666,7 +702,7 @@ local function TexteSoiree (s)
 		elseif e.lettre == "D" and e.proposition and O[e.proposition] then D[O[e.proposition]] = e end
 	end
 	local lignes, boss = {}, nil
-	local n = { objets = 0, sk = 0, wish = 0, banque = 0, de = 0, pasRemis = 0, ecarts = 0 }
+	local n = { objets = 0, sk = 0, wish = 0, divers = 0, banque = 0, de = 0, pasRemis = 0, ecarts = 0 }
 	local function L (t) lignes[#lignes + 1] = t or " " end
 	for _, t in ipairs(s.evenements) do
 		if t.lettre == "T" then
@@ -709,6 +745,7 @@ local function TexteSoiree (s)
 	local bilan = { Pluriel(n.objets, "objet") }
 	if n.sk > 0 then bilan[#bilan + 1] = n.sk .. " au Suicide King" end
 	if n.wish > 0 then bilan[#bilan + 1] = n.wish .. " sur liste" end
+	if n.divers > 0 then bilan[#bilan + 1] = n.divers .. " hors butin" end
 	if n.de > 0 then bilan[#bilan + 1] = n.de .. " désenchanté" .. (n.de > 1 and "s" or "") end
 	if n.banque > 0 then bilan[#bilan + 1] = n.banque .. " à la banque" end
 	if n.pasRemis > 0 then bilan[#bilan + 1] = Orange(n.pasRemis .. " pas remis") end
@@ -754,13 +791,16 @@ local function ConstruireMenees (cadre, largeur)
 	cadre.sousTitre = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	cadre.sousTitre:SetPoint("TOPLEFT", x, -28) cadre.sousTitre:SetWidth(largeur - x - 110) cadre.sousTitre:SetJustifyH("LEFT") cadre.sousTitre:SetWordWrap(false)
 	cadre.bilan = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	cadre.bilan:SetPoint("TOPLEFT", x, -46) cadre.bilan:SetWidth(largeur - x) cadre.bilan:SetJustifyH("LEFT") cadre.bilan:SetWordWrap(false)
+	-- où en est le rapport de cette soirée (validé, reçu, déposé…)
+	cadre.etatRapport = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	cadre.etatRapport:SetPoint("TOPLEFT", x, -45) cadre.etatRapport:SetWidth(largeur - x) cadre.etatRapport:SetJustifyH("LEFT") cadre.etatRapport:SetWordWrap(false)
+	cadre.bilan:SetPoint("TOPLEFT", x, -62) cadre.bilan:SetWidth(largeur - x) cadre.bilan:SetJustifyH("LEFT") cadre.bilan:SetWordWrap(false)
 	cadre.exporter = Raid.Bouton(cadre, "Exporter…", 90, function () if choisie then Raid.Exporter(choisie) end end, "sec")
 	cadre.exporter:SetPoint("TOPRIGHT", -8, -4)
 	cadre.exporter.bulle = function (self)
 		Raid.Ancrer(self)
 		GameTooltip:AddLine("Exporter le rapport de cette soirée", 1, 1, 1)
-		GameTooltip:AddLine("À coller sur le site, page Raids, « Rapports » du raid. Le bridge envoie déjà les soirées de guilde tout seul ; coller de nouveau ne compte rien en double.", nil, nil, nil, true)
+		GameTooltip:AddLine("À coller sur le site, page Raids, « Rapports » du raid. Le bridge envoie déjà les soirées de guilde tout seul (au rechargement de l'interface ou à la déconnexion) ; coller de nouveau ne compte rien en double.", nil, nil, nil, true)
 		GameTooltip:Show()
 	end
 	cadre.vide = cadre:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -777,7 +817,7 @@ local function RafraichirMenees (cadre)
 	local soirees = Raid.Soirees()
 	local rien = #soirees == 0
 	cadre.vide:SetShown(rien)
-	for _, f in ipairs({ cadre.liste, cadre.filet, cadre.titre, cadre.sousTitre, cadre.bilan, cadre.exporter, cadre.detail }) do f:SetShown(not rien) end
+	for _, f in ipairs({ cadre.liste, cadre.filet, cadre.titre, cadre.sousTitre, cadre.etatRapport, cadre.bilan, cadre.exporter, cadre.detail }) do f:SetShown(not rien) end
 	if rien then cadre.ascListe:Hide() cadre:SetHeight(40) return 48 end
 
 	-- la soirée choisie existe toujours (une soirée finie garde sa table en passant à l'historique)
@@ -803,12 +843,19 @@ local function RafraichirMenees (cadre)
 	local s = choisie
 	local fin = s.derniere and s.derniere ~= s.debut and date(" – %H:%M", s.derniere) or ""
 	cadre.titre:SetText("Soirée du " .. Jour(s.debut) .. date(" %H:%M", s.debut) .. fin)
-	local etat = {}
+	-- le rapport, sur sa ligne : validé sur le site (le flux le dit, raid par raid) d'abord ; sinon où il en est
+	-- (Raid.EtatRapport : reçu, en partie, déposé, pas encore parti) ; à défaut s'il est déposé pour le bridge
+	local etat
 	local code = ValideeSurLeSite(s)
-	if code then etat[1] = Opus.Vert("validée sur le site (" .. code .. ")")
-	elseif Raid.db.rapports and Raid.db.rapports[s.ml .. "/" .. s.debut] then etat[1] = "rapport déposé pour le bridge" end
-	cadre.sousTitre:SetText(Opus.Blanc(s.ml or "?") .. Opus.Gris(" · ") .. Genre(s) .. Opus.Gris(" · instantané " .. (s.instantane or "aucun")
-		.. (#etat > 0 and (" · ") or "")) .. (etat[1] or ""))
+	local texteEtat, sensEtat = Raid.EtatRapport(s)
+	if code then etat = Opus.Vert("validé sur le site (" .. code .. ")")
+	elseif texteEtat then
+		etat = sensEtat == "fait" and Opus.Vert(texteEtat) or sensEtat == "afaire" and ("|cffffcc33" .. texteEtat .. "|r") or Opus.Gris(texteEtat)
+	elseif Raid.db.rapports and Raid.db.rapports[s.ml .. "/" .. s.debut] then etat = "déposé pour le bridge"
+	else etat = Opus.Gris("rien pour le site (essai, soirée hors guilde, ou aucun événement)") end
+	cadre.sousTitre:SetText(Opus.Blanc(s.ml or "?") .. Opus.Gris(" · ") .. Genre(s) .. Opus.Gris(" · " .. (s.raid and s.raid ~= "" and ("raid " .. Raid.NomDuRaid(s.raid) .. " · ") or "")
+		.. "instantané " .. (s.instantane or "aucun")))
+	cadre.etatRapport:SetText(Opus.Gris("Rapport : ") .. etat)
 	local texte, bilan = TexteSoiree(s)
 	cadre.bilan:SetText(bilan)
 	local haut = RafraichirTexte(cadre.detail, texte, VUE_MAX - H_ENTETE)

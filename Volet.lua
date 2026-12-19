@@ -119,7 +119,8 @@ local function BoutonPrincipal (parent, texte, clic)
 	return b
 end
 
--- Les autres actions : le mot seul, souligné d'un filet or.
+-- Les autres actions : le mot seul, souligné d'un filet or. b.bulle = { titre, texte } : une infobulle au survol, pour un
+-- geste qui ne se comprend pas d'un mot (marquer un objet hors butin).
 local function BoutonSecond (parent, texte, clic)
 	local b = CreateFrame("Button", nil, parent)
 	b.texte = Texte(b, "Bouton", { Hex("#e7d09a") }) b.texte:SetPoint("CENTER", 0, 1) b.texte:SetText(texte)
@@ -127,8 +128,16 @@ local function BoutonSecond (parent, texte, clic)
 	b:Poser(texte)
 	b.filet = Aplat(b, C["or"], 0.4) b.filet:SetHeight(1)
 	b.filet:SetPoint("BOTTOMLEFT", 0, 4) b.filet:SetPoint("BOTTOMRIGHT", 0, 4)
-	b:SetScript("OnEnter", function (self) self.texte:SetTextColor(C.orVif[1], C.orVif[2], C.orVif[3]) end)
-	b:SetScript("OnLeave", function (self) self.texte:SetTextColor(Hex("#e7d09a")) end)
+	b:SetScript("OnEnter", function (self)
+		self.texte:SetTextColor(C.orVif[1], C.orVif[2], C.orVif[3])
+		if self.bulle then
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(self.bulle[1], 1, 1, 1)
+			GameTooltip:AddLine(self.bulle[2], nil, nil, nil, true)
+			GameTooltip:Show()
+		end
+	end)
+	b:SetScript("OnLeave", function (self) self.texte:SetTextColor(Hex("#e7d09a")) if self.bulle then GameTooltip:Hide() end end)
 	b:SetScript("OnClick", clic)
 	return b
 end
@@ -1040,20 +1049,37 @@ function Volet.MenuDonner (bouton, o, surChoix)
 	end)
 end
 
+-- pourquoi un objet est hors butin (Raid.HorsButin)
+local RAISONS_HORS = { quete = "Objet de quête", commun = "Objet commun", marque = "Marqué hors butin" }
 local function DecrireObjet (o, presents)
 	local etat, sens, detail, action, r = Raid.EtatObjet(o, presents)
 	local a = o.attribution
 	local d = { objet = ObjetDe(o) }
 	d.sous = (detail or ""):gsub("^#%d+ » ", "")
 	local libelle = etat and Capitales(etat) or ""
-	if not a then
+	-- Hors butin (Raid.HorsButin : objet de quête, objet commun ou gris, objet marqué par le maître du butin) : ni
+	-- listes ni Suicide King, le maître du butin le donne directement, sans dés. Seulement quand personne de présent
+	-- ne l'a en liste : un objet en liste chez un présent s'annonce comme les autres, même commun.
+	local hors, raisonHors = false, nil
+	if not a and (not r or #r.candidats == 0) and Raid.HorsButin and Raid.DonnerDirect then hors, raisonHors = Raid.HorsButin(o.id) end
+	if hors then
+		d.etiquette = { "HORS BUTIN", "toi" }
+		d.sous = (RAISONS_HORS[raisonHors] or "Hors butin") .. " : à donner directement"
+	elseif not a then
 		d.etiquette = { "À ANNONCER", "toi" }
 	else
 		d.etiquette = { libelle, SENS[sens] or "cendre" }
+		-- donné directement (voie « divers » du rapport) : remis à quelqu'un comme les autres, et dit hors butin
+		if a.divers then d.sous = d.sous .. " · hors butin" end
 	end
 	-- les candidats, pour comprendre la proposition avant d'annoncer
 	d.explication = {}
-	if r and r.candidats and #r.candidats > 0 and not a then
+	if hors then
+		d.explication = { (raisonHors == "marque" and "Marqué hors butin" or ((RAISONS_HORS[raisonHors] or "Objet") .. ", hors butin"))
+				.. " : tu le donnes directement à un présent, sans dés (« Donner à… »).",
+			"Ni le Suicide King ni les compteurs ne bougent ; il est noté au rapport comme hors butin." }
+		if raisonHors == "marque" then d.explication[3] = "Pour le remettre au butin : /opus raid horsbutin " .. tostring(o.id) .. " non." end
+	elseif r and r.candidats and #r.candidats > 0 and not a then
 		for k, c in ipairs(r.candidats) do
 			if k <= 4 then d.explication[#d.explication + 1] = k .. ". " .. Nom(c.nom) .. " · " .. (Raid.Score and Raid.Score(c.score) or "") end
 		end
@@ -1073,7 +1099,10 @@ local function DecrireObjet (o, presents)
 	end
 	-- les actions : la principale (annoncer, donner, trancher), puis désenchanter (hors liste) et les détails
 	local boutons = {}
-	if action and action[2] then
+	if hors then
+		-- pas d'annonce : le menu des présents, et Raid.DonnerDirect (voie « divers »)
+		boutons[#boutons + 1] = { texte = "DONNER À…", principal = true, clic = function (self) Volet.MenuDonner(self, o) end }
+	elseif action and action[2] then
 		boutons[#boutons + 1] = { texte = Capitales(action[1]):gsub("…$", "…"), principal = true, clic = function () Raid.ActionObjet(o) Accrocher() end }
 	end
 	-- au Suicide King, le maître du butin se déclare comme les autres : ses boutons de joueur, sur sa ligne (sa
@@ -1100,12 +1129,20 @@ local function DecrireObjet (o, presents)
 			clic = function () Raid.CloreTour(a) end }
 	end
 	-- personne de présent ne l'a en liste (ou pas de listes du tout) : le donner directement à un présent
-	if not a and (not r or #r.candidats == 0) and Raid.DonnerDirect then
+	if not a and not hors and (not r or #r.candidats == 0) and Raid.DonnerDirect then
 		boutons[#boutons + 1] = { texte = "DONNER À…", clic = function (self) Volet.MenuDonner(self, o) end }
+		-- … et le classer hors butin pour de bon (une monture, un patron, un composant : ce que la guilde ne met pas
+		-- aux listes) : il ne s'annoncera plus, ce soir ni les suivants ; à qui gère le butin
+		if Raid.MarquerHorsButin and Raid.HorsButin and Raid.PeutGerer and Raid.PeutGerer() and tonumber(o.id) then
+			boutons[#boutons + 1] = { texte = "HORS BUTIN", clic = function () Raid.MarquerHorsButin(o.id, true) end,
+				bulle = { "Marquer hors butin", "Tant que personne de présent ne l'a en liste, cet objet ne s'annonce plus et ne passe plus par le Suicide King : le maître du butin le donne directement (« Donner à… »), sans dés, et aucun compteur ne bouge. "
+					.. "Le marquage est gardé sur ce poste, pour toutes les soirées. Pour le retirer : /opus raid horsbutin " .. tostring(o.id) .. " non." } }
+		end
 	end
 	-- sans désenchanteur (ni choisi, ni dans la liste de l'instantané, ni présent), l'objet va à la banque : le
 	-- maître du butin le garde pour la déposer. Le bouton dit où il va vraiment.
-	if Raid.DesenchanterLibre(o, r) then
+	-- (un objet de quête ou un objet commun ne se désenchante pas : il se donne, au banquier s'il le faut)
+	if Raid.DesenchanterLibre(o, r) and not (hors and raisonHors ~= "marque") then
 		local qui = Raid.Desenchanteur and Raid.Desenchanteur()
 		boutons[#boutons + 1] = { texte = qui and "DÉSENCHANTER" or "POUR LA BANQUE", clic = function () Raid.DesenchanterLigne(o) end }
 		-- avec un désenchanteur, la banque reste un choix : une pièce que la guilde veut garder
@@ -1473,7 +1510,10 @@ function Volet.RemplirSimple (r, onglet)
 		titre = o and ("SOIRÉE OUVERTE DEPUIS " .. date("%H:%M", o.debut)) or "SOIRÉE FERMÉE"
 		for _, a in ipairs(Raid.ButinDuSoir and Raid.ButinDuSoir() or {}) do
 			local etat
-			if a.etat == "attribue" then etat = a.qui and (Moi() == a.qui and "|cff7fd17fà toi|r" or ("à " .. Nom(a.qui))) or "attribué"
+			if a.etat == "attribue" then
+				etat = a.qui and (Moi() == a.qui and "|cff7fd17fà toi|r" or ("à " .. Nom(a.qui))) or "attribué"
+				-- donné directement par le maître du butin (chez lui seulement : l'annonce reçue ne le dit pas)
+				if a.a and a.a.divers then etat = etat .. " · hors butin" end
 			elseif a.etat == "banque" then etat = "banque" .. (a.qui and (" · " .. Nom(a.qui)) or "")
 			else etat = ETATS_SOIR[a.etat] or "en cours" end
 			lignes[#lignes + 1] = { id = a.id, lien = a.lien, etat = etat }
@@ -1620,6 +1660,8 @@ function Volet.RemplirDirect (r)
 						w = f.secs[isec]
 					end
 					w:Poser(bt.texte)
+					-- (les boutons resservent d'une ligne à l'autre : l'infobulle suit le bouton du moment)
+					w.bulle = bt.bulle
 					if x > 10 and x + w:GetWidth() > INTERIEUR - 8 - retrait then x, rangs = 10, rangs + 1 end
 					w:SetScript("OnClick", bt.clic) w:ClearAllPoints() w:SetPoint("TOPLEFT", x, -h - 8 - rangs * 34) w:Show()
 					x = x + w:GetWidth() + 14

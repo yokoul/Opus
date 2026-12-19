@@ -1,5 +1,6 @@
 -- RaidExport.lua : le rapport de la soirée pour le site (/opus raid export), au format OLS1:R: de docs/contrat-butin.md
--- Un en-tête E (id du rapport, instantané utilisé, maître du butin, début, fin), puis chaque événement du journal dans
+-- Un en-tête E (id du rapport, instantané utilisé, maître du butin, début, fin, puis depuis la 0.39 le code du raid de
+-- la soirée et l'instanceID du jeu, vides s'ils manquent), puis chaque événement du journal dans
 -- l'ordre : lettre, identifiant, date, puis ses champs propres. Exporter plusieurs fois ne compte rien en double : le
 -- site garde chaque événement par son identifiant, et un rapport exporté en cours de soirée se complète au suivant.
 -- À l'export, une attribution pas encore remise est notée « pas_remis » (K) ; une remise venue plus tard la résout.
@@ -56,20 +57,32 @@ local function PasRemis (s)
 	return n
 end
 
+-- L'en-tête E d'une soirée, et la ligne d'un événement (nil pour une lettre hors contrat) : le rapport les assemble, et
+-- la réplication (RaidReplique.lua) les diffuse une à une aux autres addons du raid. fin : l'heure de fin à écrire.
+function Raid.EnTeteRapport (s, fin)
+	return table.concat({ "E", s.ml .. "/" .. s.debut, Champ(s.instantane), Champ(s.ml), s.debut, fin or s.derniere or time(),
+		Champ(s.raid), tonumber(s.instance) or "" }, ";")
+end
+function Raid.LigneRapport (e)
+	local f = CHAMPS[e.lettre]
+	if not f then return nil end
+	local champs = { e.lettre, e.id, e.t }
+	for _, v in ipairs(f(e)) do champs[#champs + 1] = v end
+	return table.concat(champs, ";")
+end
+
 -- Le rapport d'une soirée (par défaut celle en cours, ou la dernière) ; nil s'il n'y en a pas. sansEcarts : sans
 -- noter les attributions pas encore remises (la soirée continue peut-être).
 function Raid.Rapport (sansEcarts, s)
 	s = s or Raid.db.soiree
 	if not s or #s.evenements == 0 then return nil end
 	local nonRemis = sansEcarts and 0 or PasRemis(s)
-	local lignes = { table.concat({ "E", s.ml .. "/" .. s.debut, Champ(s.instantane), Champ(s.ml), s.debut, s.derniere or time() }, ";") }
+	local lignes = { Raid.EnTeteRapport(s) }
 	local compte = {}
 	for _, e in ipairs(s.evenements) do
-		local f = CHAMPS[e.lettre]
-		if f then
-			local champs = { e.lettre, e.id, e.t }
-			for _, v in ipairs(f(e)) do champs[#champs + 1] = v end
-			lignes[#lignes + 1] = table.concat(champs, ";")
+		local ligne = Raid.LigneRapport(e)
+		if ligne then
+			lignes[#lignes + 1] = ligne
 			compte[e.lettre] = (compte[e.lettre] or 0) + 1
 		end
 	end
@@ -77,7 +90,8 @@ function Raid.Rapport (sansEcarts, s)
 end
 
 -- Les rapports déposés pour le bridge (OpusDB.raid.rapports, par id de soirée), qu'il envoie au site quand WoW écrit
--- ses SavedVariables : à la déconnexion ou au /reload. Seulement les soirées de guilde, et seulement si elles ont changé
+-- ses SavedVariables : au rechargement de l'interface (/reload, proposé à la fermeture de la soirée) ou à la
+-- déconnexion. Un dépôt du maître du butin remplace toujours la copie reçue d'un autre (RaidReplique.lua, copie = true). Seulement les soirées de guilde, et seulement si elles ont changé
 -- depuis le dernier dépôt. Aucun dépôt ne s'efface (c'est léger) : une soirée suivante ne prend plus la place de la
 -- précédente, et un bridge éteint ce soir-là rattrape tout au lancement suivant (le site ne compte rien en double).
 -- OpusDB.raid.rapport garde le dernier dépôt de la soirée en cours, pour les bridges d'avant la v0.8.
@@ -88,7 +102,7 @@ function Raid.Deposer (sansEcarts, s)
 	local id = s.ml .. "/" .. s.debut
 	Raid.db.rapports = Raid.db.rapports or {}
 	local d = Raid.db.rapports[id]
-	if d and d.n == #s.evenements and (sansEcarts or d.complet) then return end
+	if d and not d.copie and d.n == #s.evenements and (sansEcarts or d.complet) then return end
 	local chaine = Raid.Rapport(sansEcarts, s)
 	if not chaine then return end
 	-- compté après coup : les écarts « pas_remis » viennent de s'ajouter au journal
@@ -121,6 +135,40 @@ end
 -- à la déconnexion (ou au /reload) : la soirée en cours part telle quelle, les écarts attendent sa fermeture
 Opus.Ecoute("PLAYER_LOGOUT", function () if Raid.db then Raid.Deposer(Raid.db.ouverte ~= nil) end end)
 
+-- Où en est le rapport d'une soirée (par défaut la dernière), d'après ce que le site dit avoir reçu (raids.rapports du
+-- flux, relu au rechargement) : rend le texte et son sens (« fait », « afaire », « cours », « neutre »), ou nil s'il n'y
+-- a rien à dire (pas de journal, essai, soirée hors guilde).
+function Raid.EtatRapport (s)
+	s = s or Raid.db.soiree
+	if not s or #s.evenements == 0 or not s.guilde or tostring(s.instantane or ""):match("^essai") then return nil end
+	local id = s.ml .. "/" .. s.debut
+	local d = Raid.db.rapports and Raid.db.rapports[id]
+	local flux = Raid.Flux()
+	local recu
+	for _, r in ipairs(flux and type(flux.rapports) == "table" and flux.rapports or {}) do
+		if type(r) == "table" and r.id == id then recu = r end
+	end
+	if recu then
+		local n = tonumber(recu.n) or 0
+		if recu.etat == "validated" then return "validé sur le site", "fait" end
+		if recu.etat == "a_rattacher" then return "reçu, à ranger dans un raid par un officier", "afaire" end
+		-- le journal a pu grandir depuis (remises par échange après la fermeture) : la suite part au prochain envoi
+		if n >= #s.evenements then return string.format("reçu par le site (%d événement%s)", n, n > 1 and "s" or ""), "fait" end
+		return string.format("reçu en partie (%d événement%s sur %d) : la suite part au rechargement ou à la déconnexion", n, n > 1 and "s" or "", #s.evenements), "cours"
+	end
+	if Raid.db.ouverte and s == Raid.db.soiree then return "en cours : part au site au rechargement de l'interface ou à la déconnexion", "neutre" end
+	if d then return "déposé, pas encore parti (part au rechargement ou à la déconnexion)", "afaire" end
+	return "pas encore déposé (part au rechargement ou à la déconnexion)", "afaire"
+end
+-- les copies gardées des rapports menés par d'autres (réplication) : leur nombre, et combien sont complètes
+function Raid.CopiesGardees ()
+	local n, completes = 0, 0
+	for _, d in pairs(Raid.db.rapports or {}) do
+		if d.copie then n = n + 1 if d.complet then completes = completes + 1 end end
+	end
+	return n, completes
+end
+
 ------------------------------------------------------------------------
 -- la fenêtre : la chaîne sélectionnée, à copier (Ctrl+C) et coller sur le site
 ------------------------------------------------------------------------
@@ -138,7 +186,7 @@ local function Construire ()
 	local aide = z:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	aide:SetPoint("TOPLEFT", 12, -12) aide:SetPoint("TOPRIGHT", -12, -12)
 	aide:SetJustifyH("LEFT") aide:SetSpacing(3)
-	aide:SetText("Avec le bridge, le rapport part tout seul au site à la déconnexion (ou au /reload). Sans lui : copie la chaîne "
+	aide:SetText("Avec le bridge, le rapport part tout seul au site au rechargement de l'interface (/reload) ou à la déconnexion. Sans lui : copie la chaîne "
 		.. "(Ctrl+C, elle est déjà sélectionnée) et colle-la sur le site Opus, page « Rapports » du raid. Rien ne compte en double.")
 	f.texte = CreateFrame("EditBox", nil, z, "InputBoxTemplate")
 	f.texte:SetSize(410, 20) f.texte:SetPoint("TOPLEFT", 18, -56) f.texte:SetAutoFocus(true)
@@ -194,6 +242,11 @@ Raid.Commande("export", "export [n]", "le rapport de la soirée (ou de la n-ièm
 
 local function Lister ()
 	local t = Raid.Soirees()
+	local copies, completes = Raid.CopiesGardees()
+	if copies > 0 then
+		Msg(string.format("%d copie%s gardée%s de rapports menés par d'autres (dont %d complète%s) : le bridge de ce poste les envoie aussi au site, qui ne compte rien en double.",
+			copies, copies > 1 and "s" or "", copies > 1 and "s" or "", completes, completes > 1 and "s" or ""))
+	end
 	if #t == 0 then Msg("aucune soirée gardée.") return end
 	Msg(string.format("%d soirée%s gardée%s, la plus récente en premier (/opus raid export n pour son rapport) :", #t, #t > 1 and "s" or "", #t > 1 and "s" or ""))
 	for k, s in ipairs(t) do

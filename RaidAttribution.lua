@@ -37,6 +37,13 @@ local function Autre (s)
 	if #s.evenements > 0 and (s.guilde or false) ~= EnGuilde() then return true end
 	-- une soirée suivie (alliance) et une soirée de guilde ne font pas le même rapport
 	if #s.evenements > 0 and (s.suivi or false) ~= EnSuivi() then return true end
+	-- La soirée ouverte dit son raid : deux raids le même soir font deux rapports (le site range chaque rapport dans
+	-- son raid). Un journal sans raid (commencé avant le choix, ou par une version d'avant) prend celui de la soirée.
+	local o = Raid.db.ouverte
+	if o and o.raid then
+		if #s.evenements > 0 and s.raid and s.raid ~= o.raid then return true end
+		s.raid = s.raid or o.raid
+	end
 	-- le premier objet annoncé avant l'import : la soirée prend l'instantané en route, tant qu'aucun rang n'a bougé
 	if not s.instantane and i and not s.skBouge then
 		s.instantane = i.id
@@ -54,7 +61,10 @@ local function Soiree (annonce)
 		local sk = {}
 		for k, nom in ipairs(i and i.sk or {}) do sk[k] = nom end
 		-- sk : la liste Suicide King de la soirée, qui bouge à chaque objet gagné (SuicideKing.lua)
-		s = { debut = time(), ml = Raid.MonNom(), instantane = i and i.id, evenements = {}, n = 0, sk = sk }
+		-- raid : le code du raid de la soirée ouverte ; instance : l'instanceID du jeu, relevé au premier événement
+		-- noté dans un raid ou un donjon (Raid.Noter) : le site y apprend quelle instance est quel raid
+		s = { debut = time(), ml = Raid.MonNom(), instantane = i and i.id, evenements = {}, n = 0, sk = sk,
+			raid = Raid.db.ouverte and Raid.db.ouverte.raid or nil }
 		Raid.db.soiree = s
 		wipe(Raid.attributions)
 	end
@@ -68,6 +78,7 @@ function Raid.NoterDans (s, lettre, champs)
 	local e = { lettre = lettre, id = s.ml .. "/" .. s.debut .. "/" .. s.n, t = time() }
 	for k, v in pairs(champs or {}) do e[k] = v end
 	s.evenements[#s.evenements + 1] = e
+	if s == Raid.db.soiree and Raid.RepliquerBientot then Raid.RepliquerBientot() end
 	return e.id
 end
 
@@ -79,9 +90,13 @@ function Raid.Noter (lettre, champs)
 	-- une soirée de guilde (pas un essai hors groupe) : son rapport part au site par le bridge
 	if EnGuilde() then s.guilde = true end
 	if #s.evenements == 0 and EnSuivi() then s.suivi = true end
+	-- l'instance de la soirée : la première où un événement se note suffit
+	if not s.instance and Raid.InstanceCourante then s.instance = Raid.InstanceCourante() end
+	if not s.raid and Raid.db.ouverte and Raid.db.ouverte.raid and EnGuilde() then s.raid = Raid.db.ouverte.raid end
 	local e = { lettre = lettre, id = s.ml .. "/" .. s.debut .. "/" .. s.n, t = time() }
 	for k, v in pairs(champs or {}) do e[k] = v end
 	s.evenements[#s.evenements + 1] = e
+	if Raid.RepliquerBientot then Raid.RepliquerBientot() end
 	return e.id
 end
 
@@ -149,8 +164,10 @@ local function FinDelai (a, comment)
 	Attribuer(a, a.propose, "wish", comment or " (pas d'objection)")
 end
 
--- Un objet que personne de présent n'a en liste (ou sans instantané) : donné directement à un présent, par le maître du butin. Noté au rapport comme une
--- attribution (T puis A), avec le motif dans l'annonce ; le don depuis le corps suit, comme pour les autres.
+-- Un objet que personne de présent n'a en liste (ou sans instantané), ou hors butin (objet de quête, commun, marqué :
+-- Raid.HorsButin) : donné directement à un présent par le maître du butin, sans dés. Noté au rapport comme une
+-- attribution (T puis A), par la voie « divers » : hors butin, le site n'y compte ni prio perdue ni Suicide King
+-- (jusqu'à la 0.38 c'était « wish », qui comptait comme un souhait servi). Le don depuis le corps suit.
 function Raid.DonnerDirect (o, nom)
 	local actif, raison = Raid.Actif()
 	if not actif then Msg(raison .. ".") return nil end
@@ -166,7 +183,8 @@ function Raid.DonnerDirect (o, nom)
 	table.sort(noms)
 	a.evenementT = Raid.Noter("T", { boss = Raid.dernierBoss or "", item = o.id, presents = noms })
 	a.decision = true
-	Attribuer(a, nom, "wish", r and " (hors liste, donné par le maître du butin)" or " (donné par le maître du butin, sans liste ce soir)")
+	a.divers = true
+	Attribuer(a, nom, "divers", r and " (hors butin, donné par le maître du butin)" or " (hors butin, donné par le maître du butin, sans liste ce soir)")
 	o.attribution = a
 	return a
 end
@@ -689,7 +707,9 @@ Raid.Ecoute("PLAYER_LOGIN", function ()
 			a.evenementO, a.propose, par[e.id] = e.id, e.candidat, a
 		elseif e.lettre == "A" and par[e.tombe] then
 			local a = par[e.tombe]
-			a.etat = (e.voie == "wish" or e.voie == "sk" or e.voie == "partage") and "attribue" or e.voie
+			-- « divers » (hors butin, donné directement) : remis à quelqu'un, comme les autres attributions
+			a.etat = (e.voie == "wish" or e.voie == "sk" or e.voie == "partage" or e.voie == "divers") and "attribue" or e.voie
+			a.divers = e.voie == "divers" or nil
 			a.attributaire = e.attributaire ~= "" and e.attributaire or nil
 			a.evenementA, par[e.id] = e.id, a
 		elseif e.lettre == "M" and par[e.attribution] then

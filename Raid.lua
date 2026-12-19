@@ -17,7 +17,7 @@ local DEFAUTS = {
 	reglages = {                -- echangeAuto (RaidRemise.lua) ; duree_objection, duree_vote, duree_sk (Raid.Duree)
 		seuilGuilde = 0.8,      -- part du raid qui doit être de la guilde pour ouvrir une soirée
 	},
-	ouverte = nil,              -- la soirée de guilde ouverte : { debut, par }
+	ouverte = nil,              -- la soirée de guilde ouverte : { debut, par, raid (code du site), nomRaid }
 	droits = {                  -- qui gère le butin sur ce client (/opus raid droits) : un garde-fou, pas une sécurité
 		officiers = true,       -- le chef et les officiers de la guilde, même hors raid (pour préparer la soirée)
 		chef = true,            -- le chef du raid
@@ -405,7 +405,7 @@ function Raid.ArreterSuivi (pourquoi)
 	local s = Raid.db.soiree
 	local n = 0
 	for _, e in ipairs(s and s.suivi and s.evenements or {}) do if e.lettre == "A" then n = n + 1 end end
-	Raid.Msg(string.format("%ssuivi terminé : %d objet%s noté%s. Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).",
+	Raid.Msg(string.format("%ssuivi terminé : %d objet%s noté%s. Le rapport part au site par le bridge au prochain rechargement de l'interface (/reload) ou à la déconnexion ; sans bridge, exporte-le (onglet Raids).",
 		pourquoi and (pourquoi .. " : ") or "", n, n > 1 and "s" or "", n > 1 and "s" or ""))
 	if Opus.Rafraichir then Opus.Rafraichir() end
 	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
@@ -429,7 +429,8 @@ local function Verifier ()
 			Raid.db.ouverte = nil
 			suspendue = false
 			if Raid.Deposer then Raid.Deposer() end
-			Raid.Msg("plus de raid : la soirée de guilde est fermée. Le rapport part au site par le bridge à la déconnexion.")
+			Raid.Msg("plus de raid : la soirée de guilde est fermée. Le rapport part au site par le bridge au prochain rechargement de l'interface (/reload) ou à la déconnexion.")
+			if Raid.FinirReplique then Raid.FinirReplique() end
 			if Opus.Rafraichir then Opus.Rafraichir() end
 		end)
 		return
@@ -446,9 +447,251 @@ local function Verifier ()
 end
 Raid.VerifierSoiree = Verifier
 
+------------------------------------------------------------------------
+-- Le raid de la soirée. Le site ouvre plusieurs raids à la fois, chacun avec ses listes et son instantané : la soirée
+-- dit lequel elle joue. Le choix est toujours explicite (pupitre, ou /opus raid ouvrir <code>) : la soirée s'ouvre
+-- souvent dehors, avant d'entrer, et l'instantané du « raid le plus récent du site », pris sans rien demander, a fait
+-- tourner des soirées sur les listes d'un autre raid (tout partait en Suicide King, et le rapport dans le mauvais raid).
+-- L'instance où l'on se trouve ne sert qu'à présélectionner (Raid.RaidPressenti) et à alerter (Raid.AlerteRaid).
+------------------------------------------------------------------------
+
+-- le bloc raids écrit par le bridge (OpusBridgeFeed.raids), et quand le site l'a produit ; nil sans bridge
+function Raid.Flux ()
+	local f = OpusBridgeFeed
+	if type(f) ~= "table" or type(f.raids) ~= "table" or type(f.raids.paliers) ~= "table" then return nil end
+	return f.raids, tonumber(f.raids.maj)
+end
+
+-- le flux n'est relu qu'au chargement de l'interface : passé un quart d'heure, les listes ont pu bouger sur le site
+local FLUX_VIEUX = 15 * 60
+function Raid.FluxVieux ()
+	local flux, maj = Raid.Flux()
+	if not flux or not maj then return false end
+	local age = time() - maj
+	return age > FLUX_VIEUX, age
+end
+
+-- « Barrow Deeps » et « barrow deeps », « Repaire d'Onyxia » et « repaire d'onyxia » : sans casse ni accents
+local SANS_ACCENT = { ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["ç"] = "c", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e",
+	["î"] = "i", ["ï"] = "i", ["ô"] = "o", ["ö"] = "o", ["ù"] = "u", ["û"] = "u", ["ü"] = "u" }
+local function Plier (s)
+	s = tostring(s or ""):lower():gsub("\195([\128-\158])", function (c) return "\195" .. string.char(c:byte() + 32) end)
+	s = s:gsub("\195[\128-\191]", function (c) return SANS_ACCENT[c] or c end)
+	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- Les raids ouverts sur le site, dans l'ordre du flux : { code, nom, validees, soumises, brouillons, attente, compte
+-- (le site dit l'état des listes), instantane (ce poste a reçu ses listes), p (l'entrée du flux) }. Vide sans bridge.
+function Raid.RaidsDuFlux ()
+	local flux = Raid.Flux()
+	local liste = {}
+	for _, p in ipairs(flux and flux.paliers or {}) do
+		if type(p) == "table" and p.code then
+			local c = type(p.compte) == "table" and p.compte or nil
+			local r = { code = tostring(p.code), nom = p.nom or tostring(p.code), p = p, compte = c ~= nil,
+				validees = c and tonumber(c.validees) or 0, soumises = c and tonumber(c.soumises) or 0, brouillons = c and tonumber(c.brouillons) or 0 }
+			r.attente = r.soumises + r.brouillons
+			local texte = type(flux.instantanes) == "table" and flux.instantanes[p.code]
+			r.instantane = type(texte) == "string" and texte ~= ""
+			liste[#liste + 1] = r
+		end
+	end
+	return liste
+end
+-- un raid du flux par son code (sans casse), ou nil
+function Raid.RaidDuFlux (code)
+	if not code or code == "" then return nil end
+	for _, r in ipairs(Raid.RaidsDuFlux()) do if r.code:lower() == tostring(code):lower() then return r end end
+end
+-- « 12 listes validées · 3 en attente » ; nil quand le flux ne le dit pas (bridge ou site d'avant)
+function Raid.TexteListes (r)
+	if not r or not r.compte then return nil end
+	return string.format("%d liste%s validée%s · %d en attente", r.validees, r.validees > 1 and "s" or "", r.validees > 1 and "s" or "", r.attente)
+end
+-- « Barrow Deeps (P1-10) »
+function Raid.NomDuRaid (code, nom)
+	if not code or code == "" then return "sans raid" end
+	local r = Raid.RaidDuFlux(code)
+	nom = nom or (r and r.nom)
+	return (nom and nom ~= "" and nom ~= code) and (nom .. " (" .. code .. ")") or code
+end
+
+-- L'instance où se trouve le joueur, si c'est un raid ou un donjon : son instanceID et son nom (dans la langue du
+-- client) ; nil dehors.
+function Raid.InstanceCourante ()
+	if not GetInstanceInfo then return nil end
+	local ok, nom, genre, _, _, _, _, _, id = pcall(GetInstanceInfo)
+	if not ok or (genre ~= "raid" and genre ~= "party") then return nil end
+	return tonumber(id), nom
+end
+
+-- Le raid du flux que l'instance courante laisse pressentir : par son instanceID (appris par le site des rapports
+-- validés), sinon par son nom. Une présélection, jamais un choix : nil dehors, et pour une instance inconnue du flux.
+function Raid.RaidPressenti ()
+	local id, nom = Raid.InstanceCourante()
+	if not id and not nom then return nil end
+	local raids = Raid.RaidsDuFlux()
+	for _, r in ipairs(raids) do
+		for _, v in ipairs(type(r.p.instancesId) == "table" and r.p.instancesId or {}) do
+			if id and tonumber(v) == id then return r.code, r.nom, id end
+		end
+	end
+	local plie = Plier(nom)
+	if plie == "" then return nil end
+	for _, r in ipairs(raids) do
+		if Plier(r.p.nom) == plie then return r.code, r.nom, id end
+		for _, v in ipairs(type(r.p.instances) == "table" and r.p.instances or {}) do
+			if Plier(v) == plie then return r.code, r.nom, id end
+		end
+	end
+	return nil
+end
+
+-- L'instantané que le bridge a apporté (aux officiers du butin du site seulement) : celui du raid demandé ; sans code,
+-- celui du raid de la soirée ouverte ; à défaut (pas de soirée, ou ouverte sans raid), le premier raid du flux qui en a
+-- un, comme avant la 0.39.
+function Raid.InstantaneDuFlux (code)
+	local flux = Raid.Flux()
+	if not flux or type(flux.instantanes) ~= "table" then return nil end
+	code = code or (Raid.db and Raid.db.ouverte and Raid.db.ouverte.raid)
+	if code then
+		local r = Raid.RaidDuFlux(code)
+		local texte = flux.instantanes[r and r.p.code or code]
+		if type(texte) == "string" and texte ~= "" then return texte, code end
+		return nil
+	end
+	for _, p in ipairs(flux.paliers) do
+		local texte = flux.instantanes[p.code]
+		if type(texte) == "string" and texte ~= "" then return texte, p.code end
+	end
+	return nil
+end
+
+local function EstEssai (i) return i and tostring(i.id or ""):match("^essai") and true or false end
+
+-- « il y a 25 min », « il y a 3 h », « il y a 2 j » : l'âge des listes (la date de calcul de l'instantané)
+function Raid.TexteAge (t)
+	local s = math.max(0, time() - (tonumber(t) or time()))
+	if s < 3600 then return string.format("il y a %d min", math.floor(s / 60)) end
+	if s < 2 * 86400 then return string.format("il y a %d h", math.floor(s / 3600)) end
+	return string.format("il y a %d j", math.floor(s / 86400))
+end
+
+-- À l'ouverture, chez qui gère le butin : les listes DE CE RAID sont importées du flux, et tout ce qui cloche est dit
+-- (pas de raid choisi, pas de listes validées, flux ancien, listes d'un autre raid). Un essai en cours garde son
+-- instantané d'essai : rien n'est importé par-dessus.
+function Raid.PreparerSoiree (code)
+	local i = Raid.db.instantane
+	if EstEssai(i) then return end
+	local flux = Raid.Flux()
+	if not flux then
+		Raid.Msg("|cffff8800soirée ouverte sans raid|r : le bridge n'a rien apporté sur ce poste (pas de flux du site). Les listes sont celles de l'instantané déjà importé"
+			.. (i and (" (" .. (i.tier ~= "" and i.tier or "?") .. ")") or " : aucun, tout part en Suicide King") .. ".")
+		return
+	end
+	if not code then
+		Raid.Msg("|cffff8800soirée ouverte sans raid choisi|r : les listes restent celles de l'instantané déjà importé"
+			.. (i and (" (" .. (i.tier ~= "" and i.tier or "?") .. ")") or " (aucun)") .. ". Pour choisir : ferme-la, puis rouvre-la au pupitre ou par /opus raid ouvrir <code>.")
+		return
+	end
+	local r = Raid.RaidDuFlux(code)
+	local texte = Raid.InstantaneDuFlux(code)
+	if texte then
+		-- déjà importé : son id est dans l'en-tête de la chaîne (l'id entier, pas un préfixe d'un autre)
+		if not (i and i.id and texte:find("E;" .. i.id .. ";", 1, true)) and Raid.ImporterInstantane then Raid.ImporterInstantane(texte) end
+	elseif flux.officier == false then
+		Raid.Msg("|cffff8800pas de listes pour " .. Raid.NomDuRaid(code) .. " sur ce poste|r : les listes ne viennent qu'aux officiers du butin du site. Un officier du butin peut coller l'instantané (/opus raid import).")
+	else
+		Raid.Msg("|cffff8800pas d'instantané pour " .. Raid.NomDuRaid(code) .. " dans le flux du bridge|r : colle celui du site (/opus raid import), ou recharge l'interface.")
+	end
+	i = Raid.db.instantane
+	-- les listes d'un autre raid ne restent pas en silence : c'est ce qui envoyait tout en Suicide King
+	if i and (i.tier or "") ~= "" and i.tier:lower() ~= code:lower() then
+		Raid.Msg("|cffff5555les listes importées sont celles de " .. Raid.NomDuRaid(i.tier) .. ", pas de " .. Raid.NomDuRaid(code)
+			.. "|r : les objets en liste partiraient en Suicide King. Importe l'instantané de ce raid (« Du bridge », ou /opus raid import).")
+	elseif i then
+		Raid.Msg(string.format("raid de la soirée : %s · listes calculées le %s (%s)%s.", Raid.NomDuRaid(code, r and r.nom), date("%d/%m à %H:%M", i.date),
+			Raid.TexteAge(i.date), Raid.TexteListes(r) and (" · " .. Raid.TexteListes(r)) or ""))
+	else
+		Raid.Msg("raid de la soirée : " .. Raid.NomDuRaid(code, r and r.nom) .. " · |cffff8800aucun instantané|r : tout part en Suicide King.")
+	end
+	if r and r.compte and r.validees == 0 then
+		Raid.Msg("|cffff5555aucune liste validée pour " .. Raid.NomDuRaid(code, r.nom) .. "|r" .. (r.attente > 0 and string.format(" (%d en attente de validation sur le site)", r.attente) or "")
+			.. " : tout partira en Suicide King.")
+	end
+	if Raid.FluxVieux() then
+		Raid.Msg("|cffff8800le flux du site a plus de 15 minutes|r : recharge l'interface pour avoir les listes à jour : le bridge les rafraîchit toutes les 2 minutes mais le jeu ne les relit qu'au rechargement.")
+	end
+end
+
+-- La soirée est ouverte sur un raid, et celui qui mène se trouve dans l'instance d'un AUTRE raid du flux : le texte de
+-- l'alerte (pour le pupitre), ou nil. Une instance que le flux ne connaît pas ne dit rien.
+function Raid.AlerteRaid ()
+	local o = Raid.db and Raid.db.ouverte
+	if not o or not o.raid then return nil end
+	local code, nom = Raid.RaidPressenti()
+	if not code or code:lower() == o.raid:lower() then return nil end
+	return string.format("tu es dans %s, la soirée est ouverte sur %s", Raid.NomDuRaid(code, nom), Raid.NomDuRaid(o.raid, o.nomRaid)), code, nom
+end
+-- dite en rouge une fois par entrée dans l'instance, à qui mène la soirée
+local alerteDite
+local function VerifierRaid ()
+	local id = Raid.InstanceCourante()
+	if not id then alerteDite = nil return end
+	local o = Raid.db and Raid.db.ouverte
+	if not o or not Raid.PeutMenerSoiree() then return end
+	local alerte, code, nom = Raid.AlerteRaid()
+	local cle = alerte and (id .. "/" .. o.raid .. "/" .. o.debut) or nil
+	if not alerte or alerteDite == cle then return end
+	alerteDite = cle
+	Raid.Msg("|cffff5555" .. alerte .. " : ferme-la et rouvre-la sur " .. Raid.NomDuRaid(code, nom) .. ", sinon les listes ne sont pas les bonnes.|r")
+	if Opus.Pupitre then Opus.Pupitre.Rafraichir() end
+end
+Raid.VerifierRaid = VerifierRaid
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+	Raid.Ecoute(e, function () C_Timer.After(3, VerifierRaid) end)
+end
+
+-- Recharger l'interface, confirmé : pour relire le flux du bridge (listes à jour), ou pour que le rapport parte tout de
+-- suite. (Une entrée de plus dans la table du jeu, jamais « StaticPopupDialogs = … » : voir OPUS_FERMER_SOIREE.)
+StaticPopupDialogs.OPUS_RECHARGER = {
+	text = "Recharger l'interface ?\nLe jeu relit les listes du site apportées par le bridge (quelques secondes).",
+	button1 = YES or "Oui", button2 = NO or "Non",
+	OnAccept = function () ReloadUI() end,
+	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+StaticPopupDialogs.OPUS_ENVOYER_RAPPORT = {
+	text = "Envoyer le rapport au site maintenant ?\nL'interface se recharge (quelques secondes) ; le bridge l'envoie aussitôt.\n\nSinon, il partira à la déconnexion.",
+	button1 = YES or "Oui", button2 = "Plus tard",
+	OnAccept = function () ReloadUI() end,
+	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+-- vrai quand recharger sert à quelque chose et ne casse rien : flux ancien, pas en combat, aucun tour en cours
+function Raid.RechargeUtile ()
+	if InCombatLockdown and InCombatLockdown() then return false end
+	if Raid.ToursEnCours and Raid.ToursEnCours() > 0 then return false end
+	return (Raid.FluxVieux())
+end
+function Raid.ProposerRechargement ()
+	if InCombatLockdown and InCombatLockdown() then Raid.Msg("pas en combat : recharge après.") return end
+	if Raid.ToursEnCours and Raid.ToursEnCours() > 0 then Raid.Msg("un tour est en cours : recharge après sa fin.") return end
+	StaticPopup_Show("OPUS_RECHARGER")
+end
+-- après la fermeture, chez qui tient le journal : envoyer le rapport tout de suite (hors combat ; jamais pour un essai)
+local function ProposerEnvoi ()
+	local s = Raid.db.soiree
+	if not s or not s.guilde or #s.evenements == 0 or EstEssai({ id = s.instantane }) then return end
+	if InCombatLockdown and InCombatLockdown() then
+		Raid.Msg("en combat : le rapport partira au prochain rechargement de l'interface (/reload) ou à la déconnexion.")
+		return
+	end
+	if StaticPopup_Show then StaticPopup_Show("OPUS_ENVOYER_RAPPORT") end
+end
+
 -- Ouvre la soirée de guilde : en raid (ou en groupe, pour essayer), avec le droit de gérer le butin, et un raid assez
--- de la guilde.
-function Raid.OuvrirSoiree (pour)
+-- de la guilde. code : le raid de la soirée (un code du flux) ; nil : sans raid (pas de bridge, essai).
+function Raid.OuvrirSoiree (pour, code)
+	if code == "" then code = nil end
 	if not pour and not Raid.PeutMenerSoiree() then Raid.Msg("ouvrir la soirée : " .. Raid.QUI_MENE .. ".") return false end
 	-- les deux addons mèneraient le butin ensemble (deux fenêtres, deux Suicide King, deux jeux de durées)
 	if Raid.AncienActif and Raid.AncienActif() then Raid.Msg(Raid.AVERTI_ANCIEN) return false, "OpusRaid encore activé chez le maître du butin" end
@@ -459,16 +702,28 @@ function Raid.OuvrirSoiree (pour)
 	-- un autre est maître du butin : la demande passe par lui, sauf si le raid n'est manifestement pas de la guilde
 	-- (en alliance, on ne sollicite pas le maître du butin des autres)
 	local ml = not pour and Raid.ParLeMaitre()
-	if ml and not (part and part < Seuil()) then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("ouvrir", ml) or false end
+	if ml and not (part and part < Seuil()) then return Raid.DemanderAuMaitre and Raid.DemanderAuMaitre("ouvrir", ml, code) or false end
+	-- déjà ouverte ici : on ne la remplace pas en route (son début fait l'identité du rapport, et son raid ses listes)
+	local deja = Raid.db.ouverte
+	if deja and not pour then
+		Raid.Msg("la soirée est déjà ouverte" .. (deja.raid and (" sur " .. Raid.NomDuRaid(deja.raid, deja.nomRaid)) or " (sans raid)")
+			.. " : pour changer de raid, ferme-la (/opus raid fermer) puis rouvre-la.")
+		return false, "soirée déjà ouverte"
+	end
 	if not part or part < Seuil() then
 		local raison = string.format("pas un raid de guilde : %d membres de la guilde sur %d (il en faut %d %%)", guilde or 0, taille or 0, Seuil() * 100)
 		Raid.Msg("|cffff5555" .. raison .. "|r. Rien n'est ouvert.")
 		return false, raison
 	end
-	Raid.db.ouverte = { debut = time(), par = pour or Raid.MonNom() }
+	-- le code tel que le flux l'écrit ; un code que ce poste ne connaît pas (demande relayée, flux plus ancien ici) est gardé
+	local r = code and Raid.RaidDuFlux(code)
+	if r then code = r.code end
+	Raid.db.ouverte = { debut = time(), par = pour or Raid.MonNom(), raid = code, nomRaid = r and r.nom or nil }
 	suspendue = false
-	Raid.Annoncer(string.format("Soirée de guilde ouverte : le butin suit les règles d'Opus (%d sur %d de la guilde).", guilde, taille))
+	Raid.Annoncer(string.format("Soirée de guilde ouverte%s : le butin suit les règles d'Opus (%d sur %d de la guilde).",
+		code and (", raid " .. Raid.NomDuRaid(code, r and r.nom)) or "", guilde, taille))
 	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end
+	if Raid.PeutGerer() then Raid.PreparerSoiree(code) end
 	if Raid.VerifierRoles then Raid.VerifierRoles(true) end
 	-- sans maître du butin, les objets partent aux dés du jeu : Opus ne voit pas le corps
 	if not Raid.MaitreButin() then Raid.Msg("|cffff8800le butin du groupe n'est pas en « maître du butin »|r : Opus ne mène l'attribution que dans ce mode.") end
@@ -498,9 +753,11 @@ function Raid.FermerSoiree (pour)
 	end
 	Raid.db.ouverte = nil
 	if Raid.Deposer then Raid.Deposer() end
-	Raid.Msg("soirée de guilde fermée" .. (pour and (" à la demande " .. Raid.De(pour)) or "") .. ". Le rapport part au site par le bridge à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
+	Raid.Msg("soirée de guilde fermée" .. (pour and (" à la demande " .. Raid.De(pour)) or "") .. ". Le rapport part au site par le bridge au prochain rechargement de l'interface (/reload) ou à la déconnexion ; sans bridge, exporte-le (onglet Raids).")
 	if Raid.DiffuserSoiree then Raid.DiffuserSoiree() end
+	if Raid.FinirReplique then Raid.FinirReplique() end
 	if Opus.Rafraichir then Opus.Rafraichir() end
+	ProposerEnvoi()
 	return true
 end
 
@@ -613,7 +870,94 @@ SlashCmdList["OPUSRAID"] = Executer
 
 Raid.Commande("aide", "aide", "cette liste", Aide)
 Raid.Commande("suivre", "suivre", "suivre une soirée où Opus ne mène pas le butin (alliance) : note ce que la guilde reçoit, sans rien annoncer", function () Raid.Suivre() end)
-Raid.Commande("ouvrir", "ouvrir", "ouvrir la soirée de guilde (en raid, si assez du raid est de la guilde)", function () Raid.OuvrirSoiree() end)
+-- /opus raid ouvrir [code] : le raid de la soirée se dit. Sans code : le seul raid du flux, ou celui de l'instance où
+-- l'on se trouve, en le disant ; à plusieurs raids et dehors, on les liste et rien ne s'ouvre. Sans flux (pas de
+-- bridge) ou pendant un essai : comme avant, sans raid.
+local function Ouvrir (texte)
+	local code = strtrim(texte or "")
+	local raids = Raid.RaidsDuFlux()
+	local i = Raid.db.instantane
+	if #raids == 0 or Raid.db.ouverte or (i and tostring(i.id or ""):match("^essai")) then return Raid.OuvrirSoiree(nil, code ~= "" and code or nil) end
+	local function Lister ()
+		for _, r in ipairs(raids) do
+			DEFAULT_CHAT_FRAME:AddMessage("  |cffffd100/opus raid ouvrir " .. r.code .. "|r — " .. r.nom .. (Raid.TexteListes(r) and (" · " .. Raid.TexteListes(r)) or ""))
+		end
+	end
+	if code ~= "" then
+		local r = Raid.RaidDuFlux(code)
+		if not r then Raid.Msg("pas de raid « " .. code .. " » ouvert sur le site. Les raids :") Lister() return false end
+		return Raid.OuvrirSoiree(nil, r.code)
+	end
+	local pressenti, nom = Raid.RaidPressenti()
+	if pressenti then
+		Raid.Msg("raid de la soirée : " .. Raid.NomDuRaid(pressenti, nom) .. ", d'après l'instance où tu es.")
+		return Raid.OuvrirSoiree(nil, pressenti)
+	end
+	if #raids == 1 then
+		Raid.Msg("raid de la soirée : " .. Raid.NomDuRaid(raids[1].code, raids[1].nom) .. ", le seul ouvert sur le site.")
+		return Raid.OuvrirSoiree(nil, raids[1].code)
+	end
+	Raid.Msg("quel raid ? La soirée dit son raid (ses listes, son rapport). Rien n'est ouvert :")
+	Lister()
+	return false
+end
+Raid.OuvrirCommande = Ouvrir
+Raid.Commande("ouvrir", "ouvrir [code]", "ouvrir la soirée de guilde sur un raid du site (en raid, si assez du raid est de la guilde) ; sans code à plusieurs raids : la liste", Ouvrir)
+
+------------------------------------------------------------------------
+-- Hors butin : ce qui ne passe ni par les listes ni par le Suicide King. Un objet de quête, un objet commun ou gris,
+-- ou un objet que le maître du butin a marqué (/opus raid horsbutin) : il le donne directement (« Donner à… », voie
+-- « divers » du rapport), sans dés ; personne ne descend au Suicide King et aucun compteur ne bouge.
+------------------------------------------------------------------------
+
+local InfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local CLASSE_QUETE = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
+-- rend vrai et pourquoi (« marque », « quete », « commun »), ou faux
+function Raid.HorsButin (id)
+	id = tonumber(id)
+	if not id then return false end
+	local marques = Raid.db and Raid.db.reglages.horsButin
+	if marques and marques[id] then return true, "marque" end
+	if InfoInstant then
+		local ok, _, _, _, _, _, classe = pcall(InfoInstant, id)
+		if ok and classe == CLASSE_QUETE then return true, "quete" end
+	end
+	-- (Forever n'a plus GetItemInfo en global : il vit dans C_Item) ; une qualité pas encore connue du jeu ne dit rien
+	local Info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	local qualite
+	if Info then local ok, _, _, q = pcall(Info, id) qualite = ok and q or nil end
+	if qualite == nil and C_Item and C_Item.GetItemQualityByID then local ok, q = pcall(C_Item.GetItemQualityByID, id) qualite = ok and q or nil end
+	if type(qualite) == "number" and qualite <= 1 then return true, "commun" end
+	return false
+end
+-- marque (ou démarque) un objet, sur ce poste, pour de bon
+function Raid.MarquerHorsButin (id, oui)
+	id = tonumber(id)
+	if not id then return false end
+	Raid.db.reglages.horsButin = Raid.db.reglages.horsButin or {}
+	Raid.db.reglages.horsButin[id] = oui and true or nil
+	if Raid.RafraichirButin then Raid.RafraichirButin() end
+	if Opus.Volet and Opus.Volet.Rafraichir then Opus.Volet.Rafraichir() end
+	return true
+end
+Raid.Commande("horsbutin", "horsbutin [id|lien] [non]", "les objets marqués hors butin (donnés directement, ni listes ni Suicide King) ; avec un objet : le marquer, « non » pour le démarquer", function (texte)
+	texte = texte or ""
+	local id = tonumber(texte:match("item:(%d+)")) or tonumber(texte:match("^%s*(%d+)"))
+	if not id then
+		local ids = {}
+		for k in pairs(Raid.db.reglages.horsButin or {}) do ids[#ids + 1] = k end
+		table.sort(ids)
+		if #ids == 0 then Raid.Msg("aucun objet marqué hors butin. Les objets de quête et les objets communs le sont d'office ; /opus raid horsbutin <id ou lien> pour en marquer un.") return end
+		Raid.Msg(#ids .. " objet" .. (#ids > 1 and "s" or "") .. " marqué" .. (#ids > 1 and "s" or "") .. " hors butin (/opus raid horsbutin <id> non pour en retirer un) :")
+		for _, k in ipairs(ids) do DEFAULT_CHAT_FRAME:AddMessage("  " .. k .. " — " .. (Raid.LienDe and Raid.LienDe(k) or ("objet " .. k))) end
+		return
+	end
+	if not Raid.PeutGerer() then Raid.Msg("marquer un objet hors butin " .. Raid.QuiPeut() .. ".") return end
+	local non = texte:lower():match("%snon%s*$") ~= nil
+	Raid.MarquerHorsButin(id, not non)
+	Raid.Msg((Raid.LienDe and Raid.LienDe(id) or ("objet " .. id)) .. (non and " n'est plus marqué hors butin."
+		or " est hors butin : le maître du butin le donne directement, ni le Suicide King ni les compteurs ne bougent."))
+end)
 Raid.Commande("fermer", "fermer", "fermer la soirée de guilde", function () Raid.FermerSoiree() end)
 
 -- /opus raid seuil <pourcentage> : la part du raid qui doit être de la guilde
