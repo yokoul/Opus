@@ -3,6 +3,35 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.39.0
+
+La soirée dit son raid.
+
+### Raids : le raid de la soirée
+- **Tu choisis le raid à l'ouverture.** Jusqu'ici, l'addon prenait sans rien demander les listes du raid créé le plus récemment sur le site : des soirées de Barrow Deeps ont tourné sur les listes d'un autre raid, tout partait en Suicide King et le rapport était rangé dans le mauvais raid. Le pupitre propose maintenant un menu des raids ouverts sur le site, et `/opus raid ouvrir [code]` fait de même (sans code, à plusieurs raids, il les liste et n'ouvre rien).
+- **Le raid est présélectionné d'après l'instance où tu te trouves**, jamais choisi à ta place : on ouvre souvent dehors, avant d'entrer.
+- **Les listes de ce raid sont importées toutes seules à l'ouverture**, chez qui gère le butin.
+- **L'addon dit ce qui cloche** : aucune liste validée pour ce raid, flux du site de plus de 15 minutes, tu n'es pas officier du butin sur le site (les listes ne viennent qu'à eux), et en rouge quand les listes importées sont celles d'un autre raid.
+- **Une alerte quand tu entres dans l'instance d'un autre raid** que celui de la soirée.
+- Le raid figure dans l'annonce d'ouverture, chez tous les addons du raid et dans le rapport : le site le range dans le bon raid. Deux raids le même soir font deux rapports.
+
+### Raids : la fraîcheur des listes
+- **Le pupitre et l'onglet Raids montrent le raid de la soirée, l'âge des listes et combien sont validées ou en attente.**
+- **Un bouton « Recharger »** apparaît quand le flux du site a plus de 15 minutes : le bridge le rafraîchit toutes les 2 minutes, mais le jeu ne le relit qu'au rechargement de l'interface.
+
+### Raids : hors butin
+- **Les objets de quête, les objets communs ou gris** sont « HORS BUTIN » dans le volet : le maître du butin les donne directement (« DONNER À… »), sans dés.
+- `/opus raid horsbutin <id ou lien>` marque un autre objet hors butin sur ton poste, `/opus raid horsbutin <id> non` le démarque, `/opus raid horsbutin` liste les objets marqués.
+- Un objet hors butin ne fait perdre de prio à personne et ne déplace personne au Suicide King. « Donner à… » compte désormais ainsi, et plus comme un souhait servi.
+
+### Raids : le rapport
+- **Le rapport ne dépend plus du seul maître du butin.** Il ne partait qu'à sa déconnexion, et se perdait s'il plantait ou n'avait pas le bridge. Son addon diffuse maintenant le journal de la soirée, ligne à ligne, aux addons Opus du raid : chacun en garde une copie que son bridge envoie aussi au site, qui ne compte rien en double. Si le maître du butin plante, la copie partielle part quand même.
+- **À la fermeture de la soirée, l'addon propose de recharger l'interface** pour envoyer le rapport tout de suite. Sinon il part au prochain rechargement ou à la déconnexion.
+- **L'état du rapport est visible** : déposé mais pas encore parti, reçu par le site (avec le nombre d'événements), reçu en partie, reçu mais à ranger dans un raid par un officier, validé.
+- **Relance le jeu** après la mise à jour : un `/reload` ne suffit pas (un fichier ajouté).
+
+*The evening names its raid. Until now the addon silently took the lists of the raid most recently created on the site: Barrow Deeps evenings ran on another raid's lists, everything went to Suicide King and the report was filed under the wrong raid. You now pick the raid when opening the evening (a menu on the desk, or `/opus raid ouvrir [code]`); it is preselected from the instance you are in, never chosen for you. That raid's lists are imported automatically for whoever handles the loot, and the addon warns when no list is validated, when the site feed is older than 15 minutes, when you are not a loot officer on the site, when the imported lists belong to another raid, or when you enter another raid's instance. The raid goes into the opening announcement and into the report; two raids in one night make two reports. The desk and the Raids tab show the evening's raid, the age of the lists and how many are validated or pending, with a "Recharger" button when the feed is older than 15 minutes. Off-loot items: quest items, common or grey items, and items marked with `/opus raid horsbutin <id or link>` are handed out directly by the master looter; nobody loses a priority or moves in the Suicide King list, and "Donner à…" now counts this way. The report no longer depends on the master looter alone: their addon broadcasts the evening's log to the raid's Opus addons, each keeps a copy that its own bridge also sends, and the site never counts anything twice; a partial copy still goes out if the master looter crashes. Closing the evening offers to reload the interface to send the report right away, and the report's status is shown (deposited, received, partly received, waiting to be filed under a raid, validated). Restart the game after updating: a /reload is not enough (a file was added).*
+
 ## 0.38.0
 
 ### Raids

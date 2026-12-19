@@ -62,16 +62,45 @@ récentes, avec les présents et les attributions dans l'ordre de la soirée), e
 `instantanes`, la chaîne `OLS1:I:` de chaque palier, que l'onglet Raids importe d'un clic. L'instantané ainsi
 apporté date de la dernière connexion.
 
+Depuis la 0.39, la soirée dit son raid (voir « Le raid de la soirée ») et l'addon lit dans `OpusBridgeFeed.raids` les
+champs suivants. Tous sont facultatifs : un bridge ou un site d'avant ne les écrit pas, et l'addon fait sans.
+
+| Champ | Contenu |
+| --- | --- |
+| `maj` | Date de production du flux par le site, en secondes Unix. Passé 15 minutes, l'addon dit que les listes ont pu bouger et propose de recharger l'interface (le bridge rafraîchit le fichier, le jeu ne le relit qu'au rechargement). |
+| `officier` | Booléen : le membre connecté est officier du butin du site. Seuls eux reçoivent `instantanes` ; à `false`, l'addon dit pourquoi les listes manquent. |
+| `paliers[]` | Les raids ouverts sur le site, dans l'ordre du flux. Pour chacun : `code` (le code du raid, « P1-10 »), `nom`, `instances` (les noms d'instance, en anglais), `instancesId` (les instanceID du jeu, appris des rapports validés), `table` (la version de sa table de butin), `compte = { validees, soumises, brouillons }` (l'état de ses listes de souhaits), et comme avant `listes` et `soirees`. |
+| `instantanes[code]` | La chaîne `OLS1:I:` du raid `code`. Son en-tête `E` porte le code du raid (champ `tier`) et la date de calcul des listes. |
+| `rapports[]` | Ce que le site a reçu : `{ id = "ML/debut", raid = code ou "", etat = "imported" \| "review" \| "validated" \| "a_rattacher", n }`, `n` étant le nombre d'événements connus du site. L'addon en tire l'état du rapport (voir « Rapport »). |
+
+`instancesId` et `instances` ne servent qu'à présélectionner le raid à l'ouverture (par l'instanceID, sinon par le nom,
+sans casse ni accents) et à alerter quand on entre dans l'instance d'un autre raid que celui de la soirée. Ils ne
+choisissent jamais à la place de qui ouvre : on ouvre souvent dehors.
+
 Dans l'autre sens, le rapport part sans copier-coller. Opus dépose la chaîne `OLS1:R:` dans `OpusDB.raid.rapports`,
 par id de soirée (`chaine`, `id`, `n` événements, `complet`, `t`), jamais effacée ; `OpusDB.raid.rapport` reprend le
 dernier dépôt de la soirée en cours, pour les bridges d'avant la v0.8. Le dépôt se fait quand la soirée de guilde se ferme, à l'export, et à la
 déconnexion ou au /reload (la soirée encore ouverte part alors sans les écarts « pas_remis », notés à sa fermeture).
 Seule une soirée de guilde se dépose : une annonce faite en groupe, soirée ouverte, la marque (`soiree.guilde`) ; les
 essais hors groupe restent en jeu. Le bridge l'envoie à `POST /bridge/report` (`{ text }`) dès que WoW a écrit le
-fichier : chaque soirée déposée, une seule fois par chaîne. Une soirée que la suivante remplace est déposée complète
-puis rangée dans `OpusDB.raid.historique`, qui garde toutes les soirées (`/opus raid soirees`, `/opus raid export n`). Le site l'importe comme s'il était collé, dans le palier de son instantané (à
-défaut, celui où le rapport est déjà, ou le seul palier ouvert), et seulement pour un officier du butin ; un refus
-(422, avec son message) n'est pas renvoyé.
+fichier : chaque soirée déposée, une seule fois par chaîne. Depuis la 0.39, la fermeture de la soirée propose de
+recharger l'interface pour que le rapport parte tout de suite, et les autres addons du raid en gardent une copie que
+leur bridge envoie aussi (voir « Réplication du rapport »). Une soirée que la suivante remplace est déposée complète
+puis rangée dans `OpusDB.raid.historique`, qui garde toutes les soirées (`/opus raid soirees`, `/opus raid export n`). Le site l'importe comme s'il était collé, dans le raid que dit son en-tête `E` (`codeDuRaid`) ; à défaut, dans
+celui de son instantané (ou celui où le rapport est déjà) ; sinon le rapport est gardé à l'état « a_rattacher », à
+ranger dans un raid par un officier. Depuis la 0.39, le site accepte un rapport envoyé par n'importe quel membre (le
+maître du butin, ou un membre du raid qui en tient une copie) et ignore les événements qu'il connaît déjà : le
+dédoublonnage se fait par identifiant d'événement. Un refus (422, avec son message) n'est pas renvoyé.
+
+L'addon dit où en est le rapport d'une soirée, d'après `rapports[]` du flux (relu au rechargement) :
+
+| Ce que dit le flux | État affiché |
+| --- | --- |
+| rien pour cet id | « déposé, pas encore parti » (ou « pas encore déposé ») ; « en cours » tant que la soirée est ouverte |
+| `n` ≥ le nombre d'événements du journal | « reçu par le site (n événements) » |
+| `n` plus petit | « reçu en partie (n événements sur N) » : la suite part au prochain envoi |
+| `etat = "a_rattacher"` | « reçu, à ranger dans un raid par un officier » |
+| `etat = "validated"` | « validé sur le site » |
 
 ## Proposition calculée
 
@@ -102,7 +131,20 @@ l'attribution, pendant le délai comme pendant le vote, toujours avec un motif (
 ## Rapport (addon → site)
 
 Un enregistrement `E` d'en-tête : id du rapport (`<maître du butin>/<début du raid>`), id de l'instantané utilisé,
-maître du butin, début, fin. Puis un enregistrement par événement, dans l'ordre du journal. Chaque événement commence
+maître du butin, début, fin, puis depuis la 0.39 le code du raid de la soirée et l'instanceID du jeu :
+
+```
+E;id;instantane;ml;debut;fin;codeDuRaid;instanceID
+```
+
+Les deux derniers champs sont en fin d'enregistrement ; vides ou absents, ils sont acceptés (rapports d'avant la 0.39,
+soirée ouverte sans raid, journal noté hors instance). Le site range le rapport dans le raid `codeDuRaid` (à défaut
+d'après l'instantané ; sinon à l'état « a_rattacher ») et apprend de `instanceID` quelle instance du jeu est quel raid
+(c'est ce qui revient dans `paliers[].instancesId` du flux). `instanceID` est celui de la première instance (raid ou
+donjon) où un événement s'est noté. Deux raids le même soir font deux rapports : une soirée rouverte sur un autre raid
+commence un nouveau journal, et l'ancien est archivé.
+
+Puis un enregistrement par événement, dans l'ordre du journal. Chaque événement commence
 par sa lettre, son identifiant et sa date ; l'identifiant est `<maître du butin>/<début du raid>/<numéro d'ordre>`.
 
 | Lettre | Événement | Champs propres, dans l'ordre |
@@ -112,7 +154,7 @@ par sa lettre, son identifiant et sa date ; l'identifiant est `<maître du butin
 | `X` | Objection | id de `O`, auteur |
 | `V` | Vote | id de `X`, voix du proposé, voix des autres candidats, abstentions, quorum atteint (0/1), gagnant (vide : égalité ou pas de quorum), voix de chaque candidat `nom:voix,…` |
 | `D` | Décision des officiers | id de `O` (vide après un rechargement en plein Suicide King), attributaire, officier, motif |
-| `A` | Attribution | id de `T`, attributaire (vide pour la banque), voie (`wish`, `sk`, `de`, `banque`, `suivi` ou `partage`) |
+| `A` | Attribution | id de `T`, attributaire (vide pour la banque), voie (`wish`, `sk`, `de`, `banque`, `suivi`, `partage` ou `divers`) |
 | `M` | Remise | id de `A`, destinataire, mode (`echange` : par échange ; `ramasse` : le maître du butin lui-même ; `maitre` : donné depuis le corps par le menu du maître du butin) |
 | `K` | Écart constaté | id de `A`, nature (`autre_destinataire`, `pas_remis`, `delai_proche`), détail (le destinataire réel, l'attributaire, ou les secondes d'échange restantes) |
 | `C` | Correction | voir ci-dessous |
@@ -130,6 +172,28 @@ spécialisation), quand le candidat a déjà beaucoup reçu ce soir-là : c'est 
 voie `partage`. Une objection alors qu'un seul candidat est présent n'ouvre pas de vote : elle passe aux officiers,
 qui décident ainsi, ou autrement. Celui qui reçoit voit ses compteurs repartir de zéro ; le candidat qui ne reçoit pas
 ne compte pas de prio perdue.
+
+## Hors butin (voie `divers`)
+
+Certains objets ne passent ni par les listes ni par le Suicide King : un objet de quête, un objet commun ou gris, un
+objet que le maître du butin a marqué hors butin sur son poste (`/opus raid horsbutin <id|lien> [non]`), ou un objet
+qu'il donne directement (« Donner à… »), faute de candidat présent en liste. Il le remet sans dés ; le rapport porte un
+`T` puis un `A` de voie `divers`.
+
+Côté site, une attribution `divers` est hors butin : elle ne fait perdre de prio à personne, ne fait bouger aucun
+compteur et ne déplace personne dans la liste Suicide King. La remise suit le
+même chemin que les autres (`M`, et un écart `K` si l'objet n'est pas remis). Jusqu'à la 0.38, « Donner à… » notait
+`wish`, qui comptait comme un souhait servi.
+
+## Le raid de la soirée
+
+Le site ouvre plusieurs raids à la fois, chacun avec ses listes et son instantané. Depuis la 0.39, la soirée de guilde
+dit lequel elle joue : le choix est explicite à l'ouverture (menu du pupitre, ou `/opus raid ouvrir [code]`), présélectionné
+d'après l'instance où l'on se trouve, jamais pris en silence. Chez qui gère le butin, l'instantané de ce raid est importé
+du flux à l'ouverture, et l'addon dit ce qui cloche : aucune liste validée, flux de plus de 15 minutes, pas officier du
+butin du site, listes importées d'un autre raid. Le code du raid part dans l'annonce d'ouverture, dans les messages `G`
+et `H` (voir « Messages d'addon »), dans le journal (`raid`, `instance`) et dans l'en-tête `E` du rapport. Sans flux
+(pas de bridge) ou pour un essai, la soirée s'ouvre sans raid, comme avant.
 
 ## Soirée suivie (raid hors Opus)
 
@@ -171,6 +235,41 @@ chemin que les autres (`M`, et un écart `K` si l'objet n'est pas remis).
 
 Les composants de désenchantement vont à la banque de guilde, où les membres peuvent les demander (décision du
 2026-11-22).
+
+## Messages d'addon
+
+Les addons Opus du raid se parlent par messages d'addon, préfixe « OpusRaid », sur le canal du raid (ou du groupe) ;
+champs séparés par `;`, messages d'au plus 250 octets. Une lettre inconnue est ignorée : une version d'avant ne casse
+pas sur les messages d'après. Le détail des tours (annonces, objections, votes, Suicide King) est en tête de
+`RaidComm.lua` ; ce qui touche la soirée et son rapport est fixé ici.
+
+### La soirée
+
+| Message | Sens |
+| --- | --- |
+| `G;ouverte;début;par;objection;vote;sk;seuil;raid` | Le maître du butin dit où en est sa soirée : ouverte (1) ou non (0), depuis quand, par qui, ses durées (secondes), son seuil (%), et en 9e champ (0.39) le code de son raid, vide pour une soirée sans raid. Envoyé à l'ouverture, à la fermeture, et en réponse à `Q`. Un `G` à 8 champs (0.38) se lit comme une soirée sans raid. |
+| `H;ouvrir;raid` | Un chef du raid ou un officier qui n'est pas maître du butin lui demande d'ouvrir la soirée sur ce raid (0.39 : le code en 3e champ). Un `H;ouvrir` sans code (0.38) ouvre sans raid ; une 0.38 qui reçoit le code ne le lit pas. `H;fermer` demande la fermeture. |
+
+### Réplication du rapport
+
+Le rapport ne partait qu'à la déconnexion du maître du butin, et se perdait s'il plantait ou n'avait pas de bridge.
+Depuis la 0.39 (`RaidReplique.lua`), le maître du butin diffuse son journal ligne à ligne aux addons Opus du raid ;
+chacun garde une copie, que son bridge envoie aussi. Le site dédoublonne par identifiant d'événement.
+
+| Message | Sens |
+| --- | --- |
+| `Y;debut;instantane;raid;instance` | L'en-tête de la soirée du maître du butin, qui est l'expéditeur : l'id du rapport est « ML/debut ». Envoyé au début, quand l'en-tête change, et avant une réponse à une redemande. |
+| `J;debut;k;p;q;texte` | Le morceau `p` sur `q` de la ligne `k` du rapport (`k` à partir de 1 : la ligne telle que le rapport l'écrit, lettre, identifiant, date et champs). `texte` est tout le reste du message, « ; » compris. |
+| `Z;debut;n;fin;somme` | La fin : `n` lignes, l'heure de fin de l'en-tête `E`, et la somme Adler-32 du corps complet du rapport. La copie vérifiée est rangée dans `OpusDB.raid.rapports[id]` avec `copie = true` et `de = ML`. |
+| `U;debut;k` | Un récepteur redemande les lignes à partir de `k`. Le maître du butin ne sert qu'une redemande à la fois. |
+
+Règles :
+
+- des messages d'au plus 250 octets, au plus environ un par seconde, et rien pendant un combat de boss ;
+- jamais pour un essai, ni hors soirée de guilde ;
+- une copie ne remplace ni le dépôt du maître du butin ni une copie plus complète ;
+- sans `Z` (le maître du butin a planté), la copie partielle est déposée à la déconnexion du récepteur ;
+- les addons 0.38 ignorent ces lettres.
 
 ## Corrections
 
