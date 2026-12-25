@@ -3,6 +3,26 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.41.0
+
+Les raids avec des invités.
+
+### Raids : les invités, au rand
+- **« AU RAND »** sur la ligne d'un objet à annoncer, chez le maître du butin : quand un invité (un joueur hors de la guilde, sans l'addon ni nos listes) est intéressé, l'objet part au `/rand` du jeu entre tous les intéressés, membres et invités. L'addon l'annonce au raid, lit les jets (le premier de chacun, de 1 à 100) et montre le classement.
+- **Rien ne part tout seul** : le maître du butin donne au meilleur jet d'un clic, ou à un autre par « AUTRE JET… », qui dit ce que chacun a déjà reçu ce soir (un invité déjà servi). « ANNULER LE RAND » remet l'objet à annoncer.
+- **Un membre gagne** : l'objet dans sa liste compte comme un objet de liste reçu ; hors de sa liste, comme un Suicide King gagné (il descend derrière les présents). **Un invité gagne** : il reçoit l'objet, sans prio perdue pour personne ni mouvement au Suicide King.
+- **Le seuil de guilde passe de 80 à 50 %** : une soirée s'ouvre avec des invités. C'est le maître du butin qui décide d'ouvrir la soirée ; sans soirée, ce sont les outils du jeu. Le seuil reste réglable (Réglages du butin, `/opus raid seuil`).
+
+### English
+
+Raids with guests.
+
+**Raids: guests, by /roll**
+- **"AU RAND" (roll it)** on the line of an item to announce, for the master looter: when a guest (a player outside the guild, without the addon or our lists) wants an item, it goes to the game's `/roll` between everyone interested, members and guests. The addon announces it to the raid, reads the rolls (each player's first one, 1 to 100) and shows the ranking.
+- **Nothing is given automatically**: the master looter gives it to the best roll in one click, or to another one with "AUTRE JET…" (other roll), which shows what each player already received tonight. "ANNULER LE RAND" (cancel) puts the item back to be announced.
+- **A member wins**: an item on their list counts as a list item received; off their list, as a Suicide King win (they move down behind those present). **A guest wins**: they get the item, nobody loses a priority and the Suicide King list does not move.
+- **The guild threshold goes from 80 to 50%**: a night can open with guests. The master looter decides whether to open the night; without one, the game's own tools apply. The threshold can still be changed (loot settings, `/opus raid seuil`).
+
 ## 0.40.0
 
 Plus de latitude pour le maître du butin.

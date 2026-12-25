@@ -60,6 +60,7 @@ local function Verifie (quoi, ok) print((ok and "  ok   " or "  ÉCHEC ") .. quo
 local function Butin (qui, id, couleur) for _, f in ipairs(ecoutes.CHAT_MSG_LOOT) do f((qui and (qui .. " reçoit") or "Vous recevez") .. " le butin : |cff" .. (couleur or "a335ee") .. "|Hitem:" .. id .. "::::|h[Objet]|h|r.") end end
 local function Attributions () local t = {} for _, e in ipairs(Raid.db.soiree and Raid.db.soiree.evenements or {}) do if e.lettre == "A" then t[#t + 1] = e.attributaire .. ":" .. e.voie end end return table.concat(t, " ") end
 
+Raid.db.reglages.seuilGuilde = 0.8   -- le banc est écrit pour l'ancien seuil (50 % depuis la 0.41)
 Verifie("pas un raid de guilde : la soirée ne s'ouvre pas", Raid.OuvrirSoiree() == false)
 Butin("Seliane Dor", 500)
 Verifie("sans suivi, rien n'est noté", Raid.db.soiree == nil)

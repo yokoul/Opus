@@ -1049,6 +1049,20 @@ function Volet.MenuDonner (bouton, o, surChoix)
 	end)
 end
 
+-- « Donner à… » d'un rand : le classement des jets ; un clic donne l'objet à celui-là (un invité déjà servi ce soir,
+-- et le maître du butin préfère le suivant)
+function Volet.MenuRand (bouton, a)
+	if not MenuUtil or not MenuUtil.CreateContextMenu then Opus.Msg("menu indisponible sur ce client.") return end
+	local c = Raid.ClassementRand(a)
+	MenuUtil.CreateContextMenu(bouton, function (_, racine)
+		racine:CreateTitle("Donner à (jets du rand)")
+		for _, x in ipairs(c) do
+			racine:CreateButton(string.format("%d · %s%s%s", x.jet, Nom(x.nom), x.invite and " (invité)" or "", x.recus > 0 and (" · déjà " .. x.recus .. " ce soir") or ""),
+				function () Raid.DonnerRand(a, x.nom) Raid.RafraichirButin() end)
+		end
+	end)
+end
+
 -- « Déjà reçu… » : les candidats de l'objet ; un clic note que ce joueur l'a déjà (il n'en est plus candidat, ce soir
 -- et les suivants), un second clic le remet candidat. Au maître du butin et aux officiers : cela se dit en vocal.
 function Volet.MenuDejaRecu (bouton, o, r)
@@ -1117,6 +1131,13 @@ local function DecrireObjet (o, presents)
 			"« Donner à… » le donne directement à un présent. Les deux sont notés au rapport." }
 	elseif a and a.etat == "delai" then
 		d.explication[1] = "Personne n'a objecté pour l'instant. « Clore le délai » le donne tout de suite à " .. Nom(a.propose) .. "."
+	elseif a and a.etat == "rand" then
+		local c = Raid.ClassementRand(a)
+		d.explication[1] = "Au rand : membres et invités intéressés font /rand (1 à 100), le premier jet de chacun compte."
+		for k, x in ipairs(c) do
+			if k <= 5 then d.explication[#d.explication + 1] = string.format("%d · %s%s%s", x.jet, Nom(x.nom), x.invite and " (invité)" or "", x.recus > 0 and (" · déjà " .. x.recus .. " ce soir") or "") end
+		end
+		d.explication[#d.explication + 1] = "Rien ne part tout seul : tu donnes au meilleur jet, ou à un autre (« Autre jet… »)."
 	elseif a and a.etat == "sk" then
 		local declares = Raid.ClassementSK and Raid.ClassementSK(a) or {}
 		d.explication[1] = #declares > 0 and ("Déclarés, du mieux placé au moins bien : " .. Noms(declares, 5) .. ".") or "Personne ne s'est encore déclaré."
@@ -1156,6 +1177,19 @@ local function DecrireObjet (o, presents)
 		for _, bt in ipairs(boutons) do if bt.principal then dejaPrincipal = true end end
 		boutons[#boutons + 1] = { texte = a.etat == "delai" and "CLORE LE DÉLAI" or "CLORE LE TOUR", principal = not dejaPrincipal and not (action and action[2]),
 			clic = function () Raid.CloreTour(a) end }
+	end
+	-- au rand : donner à un autre que le meilleur jet, ou annuler
+	if a and a.etat == "rand" and Raid.PeutGerer and Raid.PeutGerer() then
+		if next(a.jets or {}) then
+			boutons[#boutons + 1] = { texte = "AUTRE JET…", clic = function (self) Volet.MenuRand(self, a) end,
+				bulle = { "Donner à un autre jet", "Le classement des jets, avec ce que chacun a déjà reçu ce soir : pour passer au suivant quand un invité a déjà été servi." } }
+		end
+		boutons[#boutons + 1] = { texte = "ANNULER LE RAND", clic = function () Raid.AnnulerRand(a, o) Raid.RafraichirButin() end }
+	end
+	-- avant l'annonce, avec des invités dans le raid : un invité est intéressé, l'objet part au /rand du jeu
+	if not a and not hors and Raid.LancerRand and Raid.PeutGerer and Raid.PeutGerer() then
+		boutons[#boutons + 1] = { texte = "AU RAND", clic = function () Raid.LancerRand(o) Raid.RafraichirButin() Accrocher() end,
+			bulle = { "Au rand (invités)", "Un invité (hors de la guilde) est intéressé : l'objet part au /rand du jeu entre tous les intéressés, membres et invités. Un membre qui gagne un objet de sa liste le reçoit comme un objet de liste ; hors de sa liste, c'est compté comme un Suicide King. Un invité qui gagne le reçoit, sans rien changer à nos compteurs. Tu confirmes le gagnant." } }
 	end
 	-- la décision des officiers, à portée de main pendant le délai ou le vote : à un autre candidat, à un présent hors
 	-- liste (partage), au Suicide King ou au désenchantement, avec un motif annoncé au raid et noté au rapport
@@ -1205,7 +1239,7 @@ local function DecrireObjet (o, presents)
 				or "Le vote n'a pas départagé les candidats : les officiers décident, avec un motif." },
 			boutons = { { texte = "TRANCHER…", principal = true, clic = function () Raid.OuvrirDecision(a) Accrocher() end } } }
 	end
-	return d, a and (a.etat == "delai" or a.etat == "vote" or a.etat == "sk" or a.etat == "trancher")
+	return d, a and (a.etat == "delai" or a.etat == "vote" or a.etat == "sk" or a.etat == "trancher" or a.etat == "rand")
 end
 
 -- les lignes du maître du butin, ajoutées aux autres (Volet.Synchroniser)

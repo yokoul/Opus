@@ -117,6 +117,7 @@ local function Principal (self)
 	if ADonner(o) then Raid.Donner(o) return end
 	local a = o.attribution
 	if a and a.etat == "trancher" then Raid.OuvrirDecision(a) return end
+	if a and a.etat == "rand" then Raid.DonnerRand(a) Raid.RafraichirButin() return end
 	if not a then Raid.AnnoncerObjet(o) end
 end
 
@@ -228,6 +229,13 @@ local function EtatObjet (o, presents)
 		local tete = Raid.ClassementSK and Raid.ClassementSK(a)[1]
 		return "Suicide King " .. Chrono(a), "cours", (n == 0 and "personne de déclaré" or (n .. " déclaré" .. (n > 1 and "s" or "")))
 			.. (tete and (" · en tête : |cffffffff" .. tete .. "|r") or "")
+	end
+	if a.etat == "rand" then
+		local c = Raid.ClassementRand(a)
+		local fini = GetTime() >= (a.fin or 0)
+		local tete = c[1] and ("en tête : |cffffffff" .. c[1].nom .. "|r (" .. c[1].jet .. ")" .. (c[1].invite and " · invité" or "")) or "personne n'a encore lancé"
+		return fini and "au rand" or ("rand " .. Chrono(a)), (fini and c[1]) and "afaire" or "cours", #c .. " jet" .. (#c > 1 and "s" or "") .. " · " .. tete,
+			c[1] and { "Donner à " .. c[1].nom:match("^%S+"), true } or nil
 	end
 	if a.etat == "trancher" then return "à trancher", "afaire", a.sansVote and "objection, pas de vote possible : aux officiers" or "égalité au vote : aux officiers", { "Trancher…", true } end
 	if a.etat == "banque" then return "banque", "neutre", "#" .. a.n .. " » banque de guilde" end

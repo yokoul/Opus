@@ -154,7 +154,7 @@ par sa lettre, son identifiant et sa date ; l'identifiant est `<maître du butin
 | `X` | Objection | id de `O`, auteur |
 | `V` | Vote | id de `X`, voix du proposé, voix des autres candidats, abstentions, quorum atteint (0/1), gagnant (vide : égalité ou pas de quorum), voix de chaque candidat `nom:voix,…` |
 | `D` | Décision des officiers | id de `O` (vide après un rechargement en plein Suicide King), attributaire, officier, motif |
-| `A` | Attribution | id de `T`, attributaire (vide pour la banque), voie (`wish`, `sk`, `de`, `banque`, `suivi`, `partage` ou `divers`) |
+| `A` | Attribution | id de `T`, attributaire (vide pour la banque), voie (`wish`, `sk`, `de`, `banque`, `suivi`, `partage`, `divers` ou `invite`) |
 | `M` | Remise | id de `A`, destinataire, mode (`echange` : par échange ; `ramasse` : le maître du butin lui-même ; `maitre` : donné depuis le corps par le menu du maître du butin) |
 | `K` | Écart constaté | id de `A`, nature (`autre_destinataire`, `pas_remis`, `delai_proche`), détail (le destinataire réel, l'attributaire, ou les secondes d'échange restantes) |
 | `C` | Correction | voir ci-dessous |
@@ -226,6 +226,16 @@ note : elle peut précéder le début de la soirée du rapport. Le site applique
 du joueur repartent de zéro ce jour-là, et ce qu'il a perdu depuis reste compté. Depuis le site, la correction
 « objet ajouté » accepte la même date en quatrième champ (`itemID,nom,voie,AAAA-MM-JJ`) ; sans elle, l'objet compte à
 la fin de la soirée du rapport.
+
+### Au rand, avec des invités (Opus 0.41)
+
+Quand un invité (hors de la guilde) est intéressé, le maître du butin met l'objet au `/rand` du jeu entre tous les
+intéressés ; il confirme le gagnant. Au rapport : le `T`, puis
+- un invité gagne : `A` de voie `invite`. Le site n'y compte ni prio perdue ni Suicide King ;
+- un membre gagne un objet de sa liste : un `O` dont les « scores » sont les jets (`nom:jet`), un `D` de motif
+  « au rand (jet) », puis `A` de voie `wish` ;
+- un membre gagne un objet hors de sa liste : `A` de voie `sk`.
+Un site qui ne connaît pas la voie `invite` refuse le rapport : le site se déploie avant l'addon.
 
 ## Suicide King
 

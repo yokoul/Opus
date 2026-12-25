@@ -154,7 +154,7 @@ Raid.Attribuer = Attribuer
 function Raid.ToursEnCours ()
 	local n = 0
 	for _, a in ipairs(Raid.attributions) do
-		if a.etat == "delai" or a.etat == "vote" or a.etat == "sk" then n = n + 1 end
+		if a.etat == "delai" or a.etat == "vote" or a.etat == "sk" or a.etat == "rand" then n = n + 1 end
 	end
 	return n
 end
@@ -721,6 +721,10 @@ function Raid.EtatAttribution (a)
 	end
 	if a.etat == "de" then return "#" .. a.n .. " désenchantement" .. (a.attributaire and (" : " .. a.attributaire) or "") .. remise end
 	if a.etat == "banque" then return "#" .. a.n .. " pour la banque" end
+	if a.etat == "rand" then
+		local c = Raid.ClassementRand(a)
+		return string.format("#%d au rand : %d jet%s%s", a.n, #c, #c > 1 and "s" or "", c[1] and (" · en tête : " .. c[1].nom .. " (" .. c[1].jet .. ")") or "")
+	end
 	return ""
 end
 
@@ -854,3 +858,145 @@ Raid.Commande("soir", "soir", "les objets de la soirée et leur état (la même 
 			or ("#" .. (e.n or "?") .. " " .. (ETATS[e.etat] or e.etat or "?") .. (e.qui and e.qui ~= "" and (" » " .. e.qui) or ""))))
 	end
 end)
+
+-- ------------------------------------------------------------------------------------------------- Au rand (invités)
+-- Une soirée avec des invités (des joueurs hors de la guilde, sans l'addon ni nos listes) : quand un invité se dit
+-- intéressé par un objet, le maître du butin le met « au rand » au lieu de l'annoncer. Tous les intéressés, membres et
+-- invités, font le /rand du jeu ; l'addon lit les jets (le premier de chacun, de 1 à 100) et montre le classement.
+-- Rien ne part tout seul : le maître du butin donne au meilleur jet, ou au suivant (un invité déjà servi ce soir).
+--   un membre gagne : l'objet dans sa liste compte comme un objet de liste reçu (voie « wish », avec au rapport un O
+--                     dont les « scores » sont les jets, et un D « au rand ») ; sinon comme un Suicide King gagné
+--                     (voie « sk » : il descend derrière les présents) ;
+--   un invité gagne : voie « invite » : ni prio perdue ni Suicide King.
+local DUREE_RAND = 30
+local motifJet
+local function MotifJet ()
+	if motifJet then return motifJet end
+	-- « %s obtient un %d (%d-%d) » (ou « %1$s … » selon la langue) → un motif Lua
+	local m = (RANDOM_ROLL_RESULT or "%s rolls %d (%d-%d)"):gsub("%%%d%$", "%%")
+	m = m:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+	m = m:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+	motifJet = "^" .. m .. "$"
+	return motifJet
+end
+
+-- membre de la guilde (d'après le roster) ou invité
+function Raid.EstInvite (nom) return not (Raid.Identifier and Raid.Identifier(nom)) end
+
+-- ce qu'un joueur a déjà reçu ce soir (toutes voies) : pour le « +1 » d'un invité
+function Raid.RecusCeSoir (nom)
+	local n = 0
+	local s = Raid.db.soiree
+	for _, e in ipairs(s and s.evenements or {}) do
+		if e.lettre == "A" and e.attributaire == nom and e.voie ~= "de" and e.voie ~= "banque" and e.t >= (s.debut or 0) then n = n + 1 end
+	end
+	return n
+end
+
+function Raid.LancerRand (o)
+	local actif, raison = Raid.Actif()
+	if not actif then Msg(raison .. ".") return nil end
+	if not Raid.PeutGerer() then Msg("mettre un objet au rand " .. Raid.QuiPeut() .. ".") return nil end
+	if o.attribution then return o.attribution end
+	Soiree(true)
+	local a = { n = #Raid.attributions + 1, lien = o.lien, id = o.id, source = o.source, votes = {}, objecteurs = {}, candidats = {}, jets = {}, rangJet = {} }
+	Raid.attributions[a.n] = a
+	local noms = {}
+	for p in pairs(Raid.Presents() or {}) do noms[#noms + 1] = p end
+	table.sort(noms)
+	a.evenementT = Raid.Noter("T", { boss = Raid.dernierBoss or "", item = o.id, presents = noms })
+	a.etat, a.fin, a.duree = "rand", GetTime() + DUREE_RAND, DUREE_RAND
+	o.attribution = a
+	Raid.Annoncer(string.format("#%d %s : au /rand pour les intéressés, membres et invités (%s). Un seul jet, de 1 à 100.", a.n, o.lien, Raid.TexteDuree(DUREE_RAND)))
+	C_Timer.After(DUREE_RAND, function ()
+		if a.etat ~= "rand" then return end
+		local c = Raid.ClassementRand(a)
+		Msg(#c == 0 and ("#" .. a.n .. " : personne n'a fait de jet. Donne-le autrement (annule le rand), ou attends un jet.")
+			or string.format("#%d : %d jet%s, en tête %s (%d)%s. À toi de le donner.", a.n, #c, #c > 1 and "s" or "", c[1].nom, c[1].jet, c[1].invite and ", invité" or ""))
+		Rafraichir()
+	end)
+	Rafraichir()
+	return a
+end
+
+-- Les jets, du meilleur au moins bon : { nom, jet, invite, recus (ce soir) }. À jet égal, le premier lancé.
+function Raid.ClassementRand (a)
+	local c = {}
+	for nom, jet in pairs(a.jets or {}) do c[#c + 1] = { nom = nom, jet = jet, invite = Raid.EstInvite(nom), recus = Raid.RecusCeSoir(nom) } end
+	table.sort(c, function (x, y)
+		if x.jet ~= y.jet then return x.jet > y.jet end
+		return (a.rangJet[x.nom] or 0) < (a.rangJet[y.nom] or 0)
+	end)
+	return c
+end
+
+-- Un jet lu dans le chat : il va au plus ancien rand ouvert où ce joueur n'a pas encore lancé.
+function Raid.NoterJet (nom, jet, mini, maxi)
+	jet, mini, maxi = tonumber(jet), tonumber(mini), tonumber(maxi)
+	if not nom or not jet or mini ~= 1 or maxi ~= 100 then return false end
+	nom = (Raid.Nomme and Raid.Nomme(nom)) or nom
+	for _, a in ipairs(Raid.attributions) do
+		if a.etat == "rand" and a.jets and not a.jets[nom] then
+			local n = 0
+			for _ in pairs(a.jets) do n = n + 1 end
+			a.jets[nom], a.rangJet[nom] = jet, n + 1
+			Rafraichir()
+			return true
+		end
+	end
+	return false
+end
+Raid.Ecoute("CHAT_MSG_SYSTEM", function (texte)
+	if type(texte) ~= "string" or (issecretvalue and issecretvalue(texte)) then return end
+	local actif = false
+	for _, a in ipairs(Raid.attributions or {}) do if a.etat == "rand" then actif = true break end end
+	if not actif then return end
+	local nom, jet, mini, maxi = texte:match(MotifJet())
+	if nom then Raid.NoterJet(nom, jet, mini, maxi) end
+end)
+
+-- Le maître du butin donne l'objet : au meilleur jet (nom absent), ou à un autre du classement.
+function Raid.DonnerRand (a, nom)
+	if not Raid.PeutGerer() then Msg("attribution " .. Raid.QuiPeut() .. ".") return false end
+	if not a or a.etat ~= "rand" then return false end
+	local c = Raid.ClassementRand(a)
+	if #c == 0 then Msg("#" .. a.n .. " : personne n'a encore fait de jet.") return false end
+	nom = nom or c[1].nom
+	local jet = a.jets[nom]
+	if not jet then Msg(nom .. " n'a pas fait de jet pour #" .. a.n .. ".") return false end
+	local suite = nom ~= c[1].nom and string.format(" ; le meilleur jet était %s, %d", c[1].nom, c[1].jet) or ""
+	a.decision = true               -- toujours annoncé avec son comment
+	if Raid.EstInvite(nom) then
+		Attribuer(a, nom, "invite", string.format(" (invité, au rand : %d%s)", jet, suite))
+		return true
+	end
+	local enListe = false
+	local i = Raid.db.instantane
+	for _, w in ipairs(i and not i.essai and i.souhaits[a.id] or {}) do
+		if w.nom == nom and not Raid.DejaRecu(nom, a.id) then enListe = true end
+	end
+	if enListe then
+		local scores = {}
+		for _, x in ipairs(c) do scores[#scores + 1] = string.format("%s:%.1f", x.nom, x.jet) end
+		a.evenementO = Raid.Noter("O", { tombe = a.evenementT, candidat = nom, scores = scores })
+		Raid.Noter("D", { proposition = a.evenementO, attributaire = nom, officier = Raid.MonNom(), motif = "au rand (" .. jet .. ")" })
+		Attribuer(a, nom, "wish", string.format(" (au rand : %d ; objet de sa liste%s)", jet, suite))
+	else
+		local s = Soiree()
+		Raid.Suicide(s.sk, nom, Raid.Presents())
+		s.skBouge = true
+		Attribuer(a, nom, "sk", string.format(" (au rand : %d ; hors de sa liste, compté comme un Suicide King%s)", jet, suite))
+	end
+	return true
+end
+
+-- Personne n'en veut finalement, ou erreur de clic : l'objet redevient « à annoncer ».
+function Raid.AnnulerRand (a, o)
+	if not Raid.PeutGerer() then Msg("annuler " .. Raid.QuiPeut() .. ".") return false end
+	if not a or a.etat ~= "rand" then return false end
+	a.etat, a.fin = "annule", nil
+	if o and o.attribution == a then o.attribution = nil end
+	Raid.Annoncer(string.format("#%d %s : rand annulé.", a.n, a.lien))
+	Rafraichir()
+	return true
+end

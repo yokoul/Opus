@@ -4,7 +4,7 @@
 -- OpusRaidDB, y sont reprises une fois).
 --
 -- Garde-fou : l'addon ne s'engage que dans une soirée de guilde. Le maître du butin (ou un officier) l'ouvre de lui-même,
--- et seulement si assez du raid est de la guilde (80 % par défaut) ; si le raid change en cours de soirée et passe
+-- et seulement si assez du raid est de la guilde (50 % par défaut) ; si le raid change en cours de soirée et passe
 -- sous ce seuil, tout est suspendu (pas d'annonce, pas de fenêtre du butin) jusqu'à ce qu'il redevienne un raid de
 -- guilde. Hors groupe, pour essayer, rien n'est envoyé : l'essai reste possible sans soirée.
 local ADDON, Opus = ...
@@ -15,7 +15,7 @@ Raid.version = Opus.version
 local DEFAUTS = {
 	instantane = nil,           -- le dernier instantané importé du site (RaidInstantane.lua)
 	reglages = {                -- echangeAuto (RaidRemise.lua) ; duree_objection, duree_vote, duree_sk (Raid.Duree)
-		seuilGuilde = 0.8,      -- part du raid qui doit être de la guilde pour ouvrir une soirée
+		seuilGuilde = 0.5,      -- part du raid qui doit être de la guilde pour ouvrir une soirée (0.8 jusqu'à la 0.40)
 	},
 	ouverte = nil,              -- la soirée de guilde ouverte : { debut, par, raid (code du site), nomRaid }
 	droits = {                  -- qui gère le butin sur ce client (/opus raid droits) : un garde-fou, pas une sécurité
@@ -335,7 +335,7 @@ end
 -- le seuil et les durées : ceux du maître du butin quand un autre mène la soirée (les tours se comptent chez lui ;
 -- ici, c'est pour les afficher pareil partout)
 local function Ref () return Raid.ref and Raid.ParLeMaitre() == Raid.ref.ml and Raid.ref or nil end
-local function Seuil () local r = Ref() return (r and r.seuil) or (Raid.db and Raid.db.reglages.seuilGuilde) or 0.8 end
+local function Seuil () local r = Ref() return (r and r.seuil) or (Raid.db and Raid.db.reglages.seuilGuilde) or 0.5 end
 Raid.Seuil = Seuil
 
 -- Les durées des tours, en secondes : réglables (Réglages, vue « Butin »), elles comptent chez le maître du butin.
@@ -813,6 +813,12 @@ Opus.Ecoute("ADDON_LOADED", function (nom)
 	-- Opus.lua a déjà préparé OpusDB (il est chargé avant)
 	OpusDB.raid = OpusDB.raid or {}
 	Defauts(OpusDB.raid, DEFAUTS)
+	-- 0.41 : le seuil de guilde passe de 80 à 50 % (des invités complètent les raids ; c'est le maître du butin qui
+	-- décide d'ouvrir la soirée). Une fois, pour ceux qui avaient l'ancien défaut.
+	if not OpusDB.raid.reglages.seuil041 then
+		OpusDB.raid.reglages.seuil041 = true
+		if OpusDB.raid.reglages.seuilGuilde == 0.8 then OpusDB.raid.reglages.seuilGuilde = 0.5 end
+	end
 	Raid.db = OpusDB.raid
 end)
 
@@ -961,7 +967,7 @@ end)
 Raid.Commande("fermer", "fermer", "fermer la soirée de guilde", function () Raid.FermerSoiree() end)
 
 -- /opus raid seuil <pourcentage> : la part du raid qui doit être de la guilde
-Raid.Commande("seuil", "seuil [pourcentage]", "la part du raid qui doit être de la guilde pour ouvrir une soirée (80 par défaut)", function (texte)
+Raid.Commande("seuil", "seuil [pourcentage]", "la part du raid qui doit être de la guilde pour ouvrir une soirée (50 par défaut)", function (texte)
 	local n = tonumber(texte)
 	if n then
 		if not Raid.EstOfficier() then Raid.Msg("le seuil se règle par le chef et les officiers.") return end
