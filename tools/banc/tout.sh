@@ -5,7 +5,7 @@
 # rapport, hors butin) ; replique : le rapport répliqué entre clients.
 ici=$(cd "$(dirname "$0")" && pwd)
 addon=$(cd "$ici/../.." && pwd)
-for b in tours corps rouvert sacs ramasser volet2 soiree guildes partage suivi noms sk metiers hautsfaits temoins raidsoiree replique; do
+for b in tours corps rouvert sacs ramasser volet2 soiree guildes partage suivi noms sk metiers hautsfaits temoins raidsoiree replique dejarecu; do
 	n=$(lua "$ici/$b.lua" "$addon" 2>&1 | grep -c "ÉCHEC\|attempt\|traceback\|cannot open\|No such file")
 	echo "$b : $n souci(s)"
 done

@@ -410,9 +410,13 @@ function Raid.RafraichirFiche ()
 	local y = f.haut + n * HAUT_LIGNE + 4
 	local absents = r and r.absents or {}
 	local reste = #candidats - n
-	f.absents:SetText((#absents > 0 and ("absents en liste : " .. table.concat(absents, ", ")) or "")
-		.. (reste > 0 and ((#absents > 0 and " · " or "") .. reste .. " autre" .. (reste > 1 and "s" or "") .. " plus bas") or "")
-		.. (horsListe and "personne n'a cet objet en liste : Suicide King entre les présents" or ""))
+	local servis = r and r.servis or {}
+	local pied = {}
+	if #servis > 0 then pied[#pied + 1] = "déjà reçu : " .. table.concat(servis, ", ") end
+	if #absents > 0 then pied[#pied + 1] = "absents en liste : " .. table.concat(absents, ", ") end
+	if reste > 0 then pied[#pied + 1] = reste .. " autre" .. (reste > 1 and "s" or "") .. " plus bas" end
+	if horsListe then pied[#pied + 1] = "personne n'a cet objet en liste : Suicide King entre les présents" end
+	f.absents:SetText(table.concat(pied, " · "))
 	f.absents:ClearAllPoints() f.absents:SetPoint("TOPLEFT", 12, -y)
 	y = y + 18
 	f.legende:ClearAllPoints() f.legende:SetPoint("TOPLEFT", 12, -y)
@@ -469,9 +473,15 @@ function Raid.OuvrirFicheLue (a)
 end
 
 -- « Trancher… » : la fiche, en mode décision
-function Raid.OuvrirDecision (a)
+-- forcer : droit en mode décision pendant le délai ou le vote (« Décider… » du volet)
+function Raid.OuvrirDecision (a, forcer)
 	if not Raid.PeutGerer() then Msg("décision " .. Raid.QuiPeut() .. ".") return end
 	Raid.OuvrirFiche(a)
+	if forcer and f and Raid.Decidable(a) and not f.decider then
+		f.forcer, f.choix = true, nil
+		Raid.RafraichirFiche()
+		f.motif:SetFocus()
+	end
 end
 
 -- les comptes à rebours d'une fiche ouverte sur une attribution en cours

@@ -1049,6 +1049,30 @@ function Volet.MenuDonner (bouton, o, surChoix)
 	end)
 end
 
+-- « Déjà reçu… » : les candidats de l'objet ; un clic note que ce joueur l'a déjà (il n'en est plus candidat, ce soir
+-- et les suivants), un second clic le remet candidat. Au maître du butin et aux officiers : cela se dit en vocal.
+function Volet.MenuDejaRecu (bouton, o, r)
+	if not MenuUtil or not MenuUtil.CreateContextMenu then Opus.Msg("menu indisponible sur ce client : /opus raid dejarecu <objet> <nom>.") return end
+	local noms, servi = {}, {}
+	for _, c in ipairs(r and r.candidats or {}) do noms[#noms + 1] = c.nom end
+	for _, nom in ipairs(r and r.servis or {}) do noms[#noms + 1] = nom servi[nom] = true end
+	table.sort(noms)
+	MenuUtil.CreateContextMenu(bouton, function (_, racine)
+		racine:CreateTitle("Il l'a déjà reçu")
+		for _, nom in ipairs(noms) do
+			racine:CreateCheckbox(Nom(nom), function () return servi[nom] or false end, function ()
+				-- décocher le remet candidat ; cocher demande la date où il l'a reçu (ses compteurs repartent de là)
+				if servi[nom] then
+					if Raid.NoterDejaRecu(o.id, nom, true) then servi[nom] = false end
+					Raid.RafraichirButin()
+				else
+					Raid.DemanderDejaRecu(o.id, nom)
+				end
+			end)
+		end
+	end)
+end
+
 -- pourquoi un objet est hors butin (Raid.HorsButin)
 local RAISONS_HORS = { quete = "Objet de quête", commun = "Objet commun", marque = "Marqué hors butin" }
 local function DecrireObjet (o, presents)
@@ -1084,6 +1108,7 @@ local function DecrireObjet (o, presents)
 			if k <= 4 then d.explication[#d.explication + 1] = k .. ". " .. Nom(c.nom) .. " · " .. (Raid.Score and Raid.Score(c.score) or "") end
 		end
 		if #r.candidats > 4 then d.explication[#d.explication + 1] = "et " .. (#r.candidats - 4) .. " autres : voir les détails" end
+		d.explication[#d.explication + 1] = "Un candidat l'a déjà eu ailleurs ? « Déjà reçu… » le retire, pour ce soir et la suite. Pour le donner à un autre : annonce-le, puis « Décider… » (avec un motif)."
 	elseif r and not a then
 		d.explication[1] = "Personne de présent ne l'a en liste : « Annoncer » lance un Suicide King ; « Donner à… » le donne directement à un présent."
 	elseif not r and not a then
@@ -1096,6 +1121,10 @@ local function DecrireObjet (o, presents)
 		local declares = Raid.ClassementSK and Raid.ClassementSK(a) or {}
 		d.explication[1] = #declares > 0 and ("Déclarés, du mieux placé au moins bien : " .. Noms(declares, 5) .. ".") or "Personne ne s'est encore déclaré."
 		d.explication[2] = "« Clore le tour » le donne au mieux placé des déclarés du moment."
+	end
+	-- ceux qui l'ont déjà reçu ne sont plus candidats : le dire, on se demanderait où ils sont passés
+	if r and r.servis and #r.servis > 0 and not a and not hors then
+		d.explication[#d.explication + 1] = "Déjà reçu, plus candidat" .. (#r.servis > 1 and "s" or "") .. " : " .. Noms(r.servis, 4) .. "."
 	end
 	-- les actions : la principale (annoncer, donner, trancher), puis désenchanter (hors liste) et les détails
 	local boutons = {}
@@ -1127,6 +1156,17 @@ local function DecrireObjet (o, presents)
 		for _, bt in ipairs(boutons) do if bt.principal then dejaPrincipal = true end end
 		boutons[#boutons + 1] = { texte = a.etat == "delai" and "CLORE LE DÉLAI" or "CLORE LE TOUR", principal = not dejaPrincipal and not (action and action[2]),
 			clic = function () Raid.CloreTour(a) end }
+	end
+	-- la décision des officiers, à portée de main pendant le délai ou le vote : à un autre candidat, à un présent hors
+	-- liste (partage), au Suicide King ou au désenchantement, avec un motif annoncé au raid et noté au rapport
+	if a and (a.etat == "delai" or a.etat == "vote") and Raid.OuvrirDecision and Raid.PeutGerer and Raid.PeutGerer() then
+		boutons[#boutons + 1] = { texte = "DÉCIDER…", clic = function () Raid.OuvrirDecision(a, true) Accrocher() end,
+			bulle = { "Décision des officiers", "Donner l'objet à un autre que le proposé (un autre candidat, un présent hors liste, le Suicide King ou le désenchantement). Elle remplace le délai ou le vote en cours ; le motif est obligatoire, annoncé au raid et noté au rapport." } }
+	end
+	-- avant l'annonce : un candidat (ou plusieurs) a déjà reçu l'objet ailleurs
+	if not a and not hors and r and (#r.candidats > 0 or (r.servis and #r.servis > 0)) and Raid.NoterDejaRecu and Raid.PeutGerer and Raid.PeutGerer() then
+		boutons[#boutons + 1] = { texte = "DÉJÀ REÇU…", clic = function (self) Volet.MenuDejaRecu(self, o, r) end,
+			bulle = { "Il l'a déjà reçu", "Un candidat a déjà cet objet (un autre raid, une soirée sans Opus) : coche-le et donne la date. Il n'en est plus candidat, ce soir et les suivants, et ses compteurs repartent de zéro à cette date. C'est annoncé au raid et noté au rapport comme un objet reçu hors Opus ; personne d'autre n'y perd de prio. Décoche pour le remettre candidat." } }
 	end
 	-- personne de présent ne l'a en liste (ou pas de listes du tout) : le donner directement à un présent
 	if not a and not hors and (not r or #r.candidats == 0) and Raid.DonnerDirect then

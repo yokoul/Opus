@@ -3,6 +3,16 @@
 Outils de guilde pour WoW Forever, faits pour la guilde **Opus** (royaume PvE, Europe).
 Contact : **Illustre Inconnu** en jeu, ou le Discord de la guilde : https://discord.gg/XtSksuFU6v
 
+## 0.40.0
+
+Plus de latitude pour le maître du butin.
+
+### Raids : plus de latitude pour le maître du butin
+- **Un objet déjà reçu n'est plus proposé au même joueur.** Deux jetons identiques sur un boss étaient proposés deux fois au même candidat, et celui qui venait de recevoir le premier restait candidat au second. Le servi sort des candidats, ce soir et les soirs suivants (le site le retire aussi des listes envoyées à l'addon, d'après les rapports validés). Il vote alors comme les autres.
+- **« DÉJÀ REÇU… »** sur la ligne d'un objet à annoncer : le maître du butin ou un officier coche le candidat qui a déjà cet objet d'ailleurs (un raid d'alliance, une soirée sans Opus). L'addon demande **le jour où il l'a reçu** (aujourd'hui par défaut) : ses compteurs repartent de zéro à cette date, pas au jour où on le note. C'est annoncé au raid, noté au rapport comme un objet reçu hors Opus, et personne d'autre n'y perd de prio. Décocher le remet candidat. En commande : `/opus raid dejarecu <id ou lien> <nom> [jj/mm[/aaaa]] [non]`.
+- **« DÉCIDER… »** sur la ligne d'un objet annoncé, pendant le délai ou le vote : la décision des officiers (un autre candidat, un présent hors liste, le Suicide King ou le désenchantement), avec un motif annoncé au raid et noté au rapport. Elle existait, cachée derrière « Détails ».
+- Le volet et la fiche disent qui a déjà reçu l'objet et n'en est plus candidat.
+
 ## 0.39.0
 
 La soirée dit son raid.

@@ -213,6 +213,20 @@ Côté site, une attribution `suivi` compte comme un objet reçu (liste de souha
 du servi à zéro si l'objet était dans sa liste ; elle ne fait perdre de prio à personne et ne touche pas la liste
 Suicide King.
 
+### Déjà reçu ailleurs (Opus 0.40)
+
+Un objet déjà reçu n'est plus proposé au même joueur : le site le retire des candidats `W` de l'instantané d'après les
+rapports validés du raid (toutes voies, corrections appliquées), et l'addon fait de même pour ce que ce poste a vu dans
+ses soirées des dix derniers jours. La ligne reste dans la liste du joueur, à son rang.
+
+Quand un joueur a reçu l'objet hors d'une soirée d'Opus, le maître du butin ou un officier le note en jeu
+(« Déjà reçu… », `/opus raid dejarecu`) : un `T` de boss « déjà reçu ailleurs », sans présents, puis un `A` de voie
+`suivi`. La date de ces deux événements est **celle où l'objet a été reçu** (demandée à qui le note), pas celle de la
+note : elle peut précéder le début de la soirée du rapport. Le site applique l'attribution à cette date : les compteurs
+du joueur repartent de zéro ce jour-là, et ce qu'il a perdu depuis reste compté. Depuis le site, la correction
+« objet ajouté » accepte la même date en quatrième champ (`itemID,nom,voie,AAAA-MM-JJ`) ; sans elle, l'objet compte à
+la fin de la soirée du rapport.
+
 ## Suicide King
 
 Un objet sans candidat présent en wishlist part en Suicide King. Pendant 1 minute, les intéressés se déclarent

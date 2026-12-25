@@ -189,6 +189,111 @@ function Raid.DonnerDirect (o, nom)
 	return a
 end
 
+-- « Il l'a déjà » : le maître du butin (ou un officier) note qu'un joueur a déjà reçu cet objet ailleurs (un raid
+-- d'alliance, une soirée sans Opus, avant les listes). Cela se dit en vocal, et se note ici : le joueur n'en est plus
+-- candidat, ce soir et les suivants. Au rapport, c'est un objet reçu hors Opus (T sans présents, puis A voie « suivi ») :
+-- personne n'y perd de prio, il apparaît dans les objets reçus du joueur, et l'instantané du site ne le propose plus.
+-- non = vrai : le remettre candidat sur ce poste (erreur de clic) ; l'objet noté au rapport s'annule sur le site.
+-- quand : la date où il l'a reçu (secondes ; par défaut maintenant). C'est elle qui est notée au rapport : ses
+-- compteurs repartent de zéro à cette date-là, pas au jour où on le note (les prios perdues depuis lui restent).
+
+-- « 12/12 », « 12/12/26 », « 12/12/2026 » → ce jour-là à midi ; vide → maintenant. Sans année : la dernière fois que
+-- ce jour est passé. nil et la raison pour une date illisible ou à venir.
+function Raid.DateDite (texte)
+	texte = strtrim(texte or "")
+	if texte == "" then return time() end
+	local j, m, a = texte:match("^(%d%d?)[/%.%-](%d%d?)[/%.%-]?(%d*)$")
+	j, m = tonumber(j), tonumber(m)
+	if not j or not m or j < 1 or j > 31 or m < 1 or m > 12 then return nil, "date illisible : jj/mm ou jj/mm/aaaa" end
+	local maintenant = time()
+	local annee = tonumber(a)
+	if annee and annee < 100 then annee = annee + 2000 end
+	local sansAnnee = not annee
+	annee = annee or tonumber(date("%Y", maintenant))
+	local t = time({ year = annee, month = m, day = j, hour = 12 })
+	if sansAnnee and t > maintenant + 43200 then t = time({ year = annee - 1, month = m, day = j, hour = 12 }) end
+	if not t or tonumber(date("%d", t)) ~= j then return nil, "ce jour n'existe pas" end
+	if t > maintenant + 43200 then return nil, "cette date est à venir" end
+	-- aujourd'hui : l'heure qu'il est, pas midi (l'objet noté ne doit pas tomber après ceux du soir)
+	if date("%Y%m%d", t) == date("%Y%m%d", maintenant) then return maintenant end
+	return t
+end
+
+function Raid.NoterDejaRecu (itemID, nom, non, quand)
+	itemID = tonumber(itemID)
+	if not itemID or not nom or nom == "" then return false end
+	if not Raid.PeutGerer() then Msg("noter un objet déjà reçu " .. Raid.QuiPeut() .. ".") return false end
+	for _, a in ipairs(Raid.attributions) do
+		if a.id == itemID and (EnCours(a.etat) or a.etat == "sk" or a.etat == "trancher") then
+			Msg("un tour est en cours pour cet objet (#" .. a.n .. ") : finis-le d'abord, ou tranche-le par une décision.")
+			return false
+		end
+	end
+	local lien = Raid.LienDe and Raid.LienDe(itemID) or ("objet " .. itemID)
+	Raid.db.readmis = Raid.db.readmis or {}
+	local remis = Raid.db.readmis[itemID]
+	if non then
+		if not Raid.DejaRecu(nom, itemID) then Msg(nom .. " est déjà candidat pour " .. lien .. ".") return false end
+		Raid.db.readmis[itemID] = remis or {}
+		Raid.db.readmis[itemID][nom] = time()
+		Msg(nom .. " redevient candidat pour " .. lien .. " sur ce poste. Ce qui est noté au rapport s'annule sur le site (correction du rapport).")
+		Rafraichir()
+		return true
+	end
+	if remis and remis[nom] then remis[nom] = nil end
+	if Raid.DejaRecu(nom, itemID) then Msg(nom .. " a déjà " .. lien .. " : hors des candidats pour cet objet.") Rafraichir() return true end
+	Soiree(true)
+	quand = tonumber(quand)
+	if quand and quand > time() then quand = nil end
+	local tombe = Raid.Noter("T", { boss = "déjà reçu ailleurs", item = itemID, presents = {}, t = quand })
+	Raid.Noter("A", { tombe = tombe, attributaire = nom, voie = "suivi", t = quand })
+	local jour = quand and date("%Y%m%d", quand) ~= date("%Y%m%d") and (" le " .. date("%d/%m", quand)) or ""
+	Raid.Annoncer(string.format("%s a déjà reçu %s%s : hors des candidats pour cet objet (noté par %s).", nom, lien, jour, Raid.MonNom()))
+	Rafraichir()
+	return true
+end
+
+-- La date se demande : une petite fenêtre, préremplie à aujourd'hui (une entrée de plus dans la table du jeu, jamais
+-- « StaticPopupDialogs = … »). Sans fenêtre (bancs d'essai) : noté à maintenant.
+local function ValiderDejaRecu (popup)
+	local d = popup.data
+	local boite = popup.editBox or popup.EditBox
+	local quand, raison = Raid.DateDite(boite and boite:GetText() or "")
+	if not quand then Msg(raison .. ". Rien n'est noté : recommence.") return end
+	if d then Raid.NoterDejaRecu(d.id, d.nom, false, quand) end
+end
+StaticPopupDialogs.OPUS_DEJA_RECU = {
+	text = "%s a déjà reçu cet objet.\nQuel jour ? (jj/mm ou jj/mm/aaaa)\nSes compteurs repartent de zéro à cette date.",
+	button1 = OKAY or "OK", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 120,
+	OnShow = function (self)
+		local boite = self.editBox or self.EditBox
+		if boite then boite:SetText(date("%d/%m/%Y")) boite:HighlightText() boite:SetFocus() end
+	end,
+	OnAccept = function (self) ValiderDejaRecu(self) end,
+	EditBoxOnEnterPressed = function (self) local popup = self:GetParent() ValiderDejaRecu(popup) popup:Hide() end,
+	EditBoxOnEscapePressed = function (self) self:GetParent():Hide() end,
+	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+function Raid.DemanderDejaRecu (itemID, nom)
+	if not Raid.PeutGerer() then Msg("noter un objet déjà reçu " .. Raid.QuiPeut() .. ".") return end
+	if not StaticPopup_Show then return Raid.NoterDejaRecu(itemID, nom) end
+	StaticPopup_Show("OPUS_DEJA_RECU", nom, nil, { id = itemID, nom = nom })
+end
+
+Raid.Commande("dejarecu", "dejarecu <id|lien> <nom> [jj/mm[/aaaa]] [non]", "noter qu'un joueur a déjà reçu cet objet ailleurs, à cette date (par défaut aujourd'hui) : il n'en est plus candidat (« non » : le remettre candidat)", function (texte)
+	texte = texte or ""
+	local id = tonumber(texte:match("item:(%d+)")) or tonumber(texte:match("^%s*(%d+)"))
+	local reste = strtrim((texte:gsub("|c.-|h|r", ""):gsub("^%s*%d+", "")))
+	local non = reste:match("%s+non$") and true or false
+	reste = strtrim((reste:gsub("%s+non$", "")))
+	local jour = reste:match("%s+(%d%d?[/%.%-]%d%d?[/%.%-]?%d*)$")
+	local nom = strtrim(jour and reste:sub(1, #reste - #jour - 1) or reste)
+	if not id or nom == "" then Msg("/opus raid dejarecu <id ou lien de l'objet> <nom du joueur> [jj/mm[/aaaa]] [non]") return end
+	local quand, raison = Raid.DateDite(jour)
+	if not quand then Msg(raison .. ".") return end
+	Raid.NoterDejaRecu(id, Raid.Nomme and Raid.Nomme(nom) or nom, non, quand)
+end)
+
 -- Le maître du butin abrège un tour : le délai sans objection attribue tout de suite au proposé, le Suicide King
 -- classe les déclarés du moment. Le minuteur d'origine, plus tard, ne trouve plus rien à faire.
 function Raid.CloreTour (a)
@@ -335,8 +440,11 @@ function Raid.Lancer (o)
 	local a = { n = #Raid.attributions + 1, lien = o.lien, id = o.id, source = o.source, votes = {}, objecteurs = {} }
 	Raid.attributions[a.n] = a
 	-- tous les candidats en wishlist, présents ou non : aucun ne vote sur cet objet
+	-- (celui qui l'a déjà reçu n'en est plus candidat : il vote comme les autres)
 	a.candidats = {}
-	for _, c in ipairs(Raid.db.instantane.souhaits[o.id] or {}) do a.candidats[c.nom] = true end
+	for _, c in ipairs(Raid.db.instantane.souhaits[o.id] or {}) do
+		if not Raid.DejaRecu(c.nom, o.id) then a.candidats[c.nom] = true end
+	end
 	local noms = {}
 	for nom in pairs(presents or {}) do noms[#noms + 1] = nom end
 	table.sort(noms)
