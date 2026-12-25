@@ -13,6 +13,16 @@ Plus de latitude pour le maître du butin.
 - **« DÉCIDER… »** sur la ligne d'un objet annoncé, pendant le délai ou le vote : la décision des officiers (un autre candidat, un présent hors liste, le Suicide King ou le désenchantement), avec un motif annoncé au raid et noté au rapport. Elle existait, cachée derrière « Détails ».
 - Le volet et la fiche disent qui a déjà reçu l'objet et n'en est plus candidat.
 
+### English
+
+More latitude for the master looter.
+
+**Raids: more latitude for the master looter**
+- **An item a player already received is no longer offered to them.** Two identical tokens on one boss were offered twice to the same candidate, and the player who had just received the first one was still a candidate for the second. The player who was served leaves the candidates, tonight and on later nights (the site also removes them from the lists sent to the addon, based on validated reports). They then vote like everyone else.
+- **"DÉJÀ REÇU…" (already received)** on the line of an item to announce: the master looter or an officer ticks the candidate who already got this item elsewhere (an alliance raid, a night without Opus). The addon asks for **the day they received it** (today by default): their counters restart from zero at that date, not on the day it is noted. It is announced to the raid, written to the report as an item received outside Opus, and nobody else loses a priority. Unticking makes them a candidate again. As a command: `/opus raid dejarecu <id or link> <name> [dd/mm[/yyyy]] [non]`.
+- **"DÉCIDER…" (decide)** on the line of an announced item, during the objection delay or the vote: the officers' decision (another candidate, a present player without it on their list, Suicide King or disenchant), with a reason announced to the raid and written to the report. It already existed, hidden behind "Détails".
+- The side panel and the item sheet show who already received the item and is no longer a candidate.
+
 ## 0.39.0
 
 La soirée dit son raid.
